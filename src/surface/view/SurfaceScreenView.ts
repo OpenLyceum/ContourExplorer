@@ -66,8 +66,8 @@ export class SurfaceScreenView extends LabView {
       const data = surfaceData(surface);
       const middle = (data.floor + data.ceiling) / 2;
       const zScale = RELIEF / Math.max(1e-9, data.ceiling - data.floor);
-      // Heights beyond the contour range are clipped so a steep rim does not swamp the view.
-      const z = (value: number) => (Math.max(data.floor, Math.min(data.ceiling, value)) - middle) * zScale;
+      // Use the same linear height scale for the mesh, probe, slice and tangent.
+      const z = (value: number) => (value - middle) * zScale;
       const project = orthographic(yawProperty.value, PITCH, VIEW.scale, [VIEW.originX, VIEW.originY]);
       const at = ([px, py]: Point, value: number) => project([px, py, z(value)] as Point3);
       const step = (2 * EXTENT) / MESH;
@@ -128,8 +128,9 @@ export class SurfaceScreenView extends LabView {
       // The slice as a graph of g(t) = f(p + t u): its slope at t = 0 is Dᵤf.
       const g = samples.map((tValue) => [tValue, height(surface, along(tValue))] as const);
       const values = g.map(([, value]) => value);
-      const low = Math.min(...values, f0 - 0.5);
-      const high = Math.max(...values, f0 + 0.5);
+      const tangentEnds = [f0 - reach * d, f0 + reach * d] as const;
+      const low = Math.min(...values, ...tangentEnds, f0 - 0.5);
+      const high = Math.max(...values, ...tangentEnds, f0 + 0.5);
       const sx = (tValue: number) =>
         SLICE.left + ((SLICE.right - SLICE.left) * (tValue + SLICE_HALF)) / (2 * SLICE_HALF);
       const sy = (value: number) => SLICE.bottom - ((SLICE.bottom - SLICE.top) * (value - low)) / (high - low);
@@ -161,8 +162,8 @@ export class SurfaceScreenView extends LabView {
       line(
         context,
         [
-          [sx(-reach), sy(f0 - reach * d)],
-          [sx(reach), sy(f0 + reach * d)],
+          [sx(-reach), sy(tangentEnds[0])],
+          [sx(reach), sy(tangentEnds[1])],
         ],
         colors.alternate,
         2.5,

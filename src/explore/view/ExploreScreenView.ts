@@ -3,6 +3,7 @@ import { Range, roundSymmetric } from "scenerystack/dot";
 import { Circle, Color, DragListener, Node } from "scenerystack/scenery";
 import type { ScreenViewOptions } from "scenerystack/sim";
 import Colors from "../../ContourExplorerColors.js";
+import { PLOT_HEIGHT, PLOT_MARGIN, PLOT_WIDTH } from "../../ContourExplorerConstants.js";
 import {
   addPointDrag,
   arrow,
@@ -34,6 +35,22 @@ import { StringManager } from "../../i18n/StringManager.js";
 
 const DOMAIN = new Range(-EXTENT, EXTENT);
 const DIRECTION_LENGTH = 0.8;
+
+/** Shorten the displayed arrow along its own direction when the grip would leave the canvas. */
+function visibleDirectionTip(plane: Plane, point: Point, angle: number): Point {
+  const [u, v] = direction(angle);
+  const [x, y] = plane.project(point);
+  const [tx, ty] = plane.project([point[0] + DIRECTION_LENGTH * u, point[1] + DIRECTION_LENGTH * v]);
+  const inset = PLOT_MARGIN / 2;
+  const fraction = (start: number, delta: number, extent: number) => {
+    if (delta === 0) {
+      return 1;
+    }
+    return ((delta < 0 ? inset : extent - inset) - start) / delta;
+  };
+  const scale = Math.min(1, fraction(x, tx - x, PLOT_WIDTH), fraction(y, ty - y, PLOT_HEIGHT));
+  return [x + (tx - x) * scale, y + (ty - y) * scale];
+}
 
 export class ExploreScreenView extends LabView {
   public constructor(model: ContourModel, options?: ScreenViewOptions) {
@@ -103,7 +120,7 @@ export class ExploreScreenView extends LabView {
         context.setLineDash([]);
       }
       const [u, v] = direction(angleProperty.value);
-      const directionTip = plane.project([x + DIRECTION_LENGTH * u, y + DIRECTION_LENGTH * v]);
+      const directionTip = visibleDirectionTip(plane, [x, y], angleProperty.value);
       arrow(context, start, directionTip, colors.ink, 3);
       plotLabel(context, "u", [directionTip[0] + 6, directionTip[1] - 6], colors.ink);
       if (revealProperty.value && magnitude > 0) {
@@ -151,8 +168,7 @@ export class ExploreScreenView extends LabView {
     plot.addChild(grip);
     plot.addDisposable(gripListener, grip);
     Multilink.multilink([xProperty, yProperty, angleProperty], (x, y, angle) => {
-      const [u, v] = direction(angle);
-      const [px, py] = plane.project([x + DIRECTION_LENGTH * u, y + DIRECTION_LENGTH * v]);
+      const [px, py] = visibleDirectionTip(plane, [x, y], angle);
       grip.setTranslation(px, py);
     });
     const listParent = new Node();

@@ -15,7 +15,7 @@ export type SurfaceData = {
   grid: number[][];
   low: number;
   high: number;
-  /** The range drawn in 3D: everything but the steepest few percent of the rim. */
+  /** The height range of the full 3D surface. */
   floor: number;
   ceiling: number;
   levels: number[];
@@ -51,7 +51,7 @@ export function surfaceData(surface: Surface): SurfaceData {
     low: quantile(0.01),
     high: quantile(0.9),
     floor: quantile(0),
-    ceiling: quantile(0.97),
+    ceiling: quantile(1),
     levels,
     contours: levels.map((level) => contourSegments(grid, EXTENT, level)),
     critical: criticalPoints(surface, EXTENT),
