@@ -148,7 +148,7 @@ export class ExploreScreenView extends LabView {
       plotLabel(context, `${s.levelStepStringProperty.value} ${format(step)}`, [14, 22], colors.ink);
     });
     addPointDrag(plot, plane, xProperty, yProperty, s.dragTargetStringProperty);
-    // A grip on the tip of u turns the direction; the angle slider owns the keyboard path.
+    // Pointer-only: A grip on the tip of u turns the direction; the angle slider owns the keyboard path.
     const grip = new Circle(9, {
       fill: Colors.textColorProperty,
       stroke: Colors.panelBackgroundColorProperty,

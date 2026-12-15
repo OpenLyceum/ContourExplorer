@@ -176,7 +176,7 @@ export class SurfaceScreenView extends LabView {
       plotLabel(context, format(SLICE_HALF), [SLICE.right - 6, SLICE.bottom + 16], colors.ink);
       plotLabel(context, "t", [SLICE.right + 4, SLICE.bottom - 4], colors.ink);
     });
-    // Dragging sideways on the 3D view turns it; the view-angle slider owns the keyboard path.
+    // Pointer-only: Dragging sideways on the 3D view turns it; the view-angle slider owns the keyboard path.
     const turn = new Rectangle(0, 0, SLICE.left - 15, 420, { fill: "transparent", cursor: "ew-resize" });
     let lastX = 0;
     const turnListener = new DragListener({
