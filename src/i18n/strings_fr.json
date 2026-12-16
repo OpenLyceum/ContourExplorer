@@ -1,7 +1,7 @@
 {
   "title": "Explorateur de contours",
   "screens": {
-    "explore": "Explore",
+    "explore": "Explorer",
     "surface": "Surface"
   },
   "a11y": {
