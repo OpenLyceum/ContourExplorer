@@ -29,6 +29,15 @@
         "saddleShort": "saddle",
         "degenerateShort": "?",
         "levelStep": "Contours every"
+      },
+      "responses": {
+        "surfaceChanged": "Surface changed to {{formula}}.",
+        "gradientRevealed": "Gradient and slope revealed. {{derivative}}.",
+        "gradientHidden": "Gradient and slope hidden.",
+        "criticalShown": "Critical points shown. {{summary}}",
+        "criticalHidden": "Critical points hidden.",
+        "probeHeight": "Probe at ({{x}}, {{y}}), height {{height}}.",
+        "probeWithSlope": "Probe at ({{x}}, {{y}}), height {{height}}, directional derivative {{slope}}."
       }
     },
     "surface": {

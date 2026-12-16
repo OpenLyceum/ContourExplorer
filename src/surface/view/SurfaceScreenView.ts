@@ -1,5 +1,8 @@
+import { Multilink } from "scenerystack/axon";
+import { StringUtils } from "scenerystack/phetcommon";
 import { DragListener, Node, Rectangle } from "scenerystack/scenery";
 import type { ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import Colors from "../../ContourExplorerColors.js";
 import {
   SURFACE_MESH as MESH,
@@ -40,7 +43,7 @@ type Point3 = readonly [number, number, number];
 export class SurfaceScreenView extends LabView {
   public constructor(model: ContourModel, options?: ScreenViewOptions) {
     const manager = StringManager.getInstance();
-    const { controls: s } = manager.getExploreA11yStrings();
+    const { controls: s, responses } = manager.getExploreA11yStrings();
     const { screenSummary, controls: t } = manager.getSurfaceA11yStrings();
     const { surfaceProperty, xProperty, yProperty, angleProperty, yawProperty, properties } = model;
     const point = (): Point => [xProperty.value, yProperty.value];
@@ -221,5 +224,33 @@ export class SurfaceScreenView extends LabView {
       },
       options,
     );
+
+    const surfaceUtterance = new Utterance();
+    const probeUtterance = new Utterance();
+
+    const onSurfaceChange = (surface: typeof surfaceProperty.value) => {
+      surfaceUtterance.alert = StringUtils.fillIn(responses.surfaceChangedStringProperty.value, {
+        formula: plain(formula(surface)),
+      });
+      this.addAccessibleContextResponse(surfaceUtterance);
+    };
+    surfaceProperty.lazyLink(onSurfaceChange);
+
+    const probeMultilink = Multilink.lazyMultilink([xProperty, yProperty, angleProperty], (x, y, angle) => {
+      probeUtterance.alert = StringUtils.fillIn(responses.probeWithSlopeStringProperty.value, {
+        x: format(x),
+        y: format(y),
+        height: format(height(surfaceProperty.value, [x, y])),
+        slope: format(directionalDerivative(surfaceProperty.value, [x, y], angle)),
+      });
+      this.addAccessibleContextResponse(probeUtterance);
+    });
+
+    this.addDisposable({
+      dispose: () => {
+        surfaceProperty.unlink(onSurfaceChange);
+        probeMultilink.dispose();
+      },
+    });
   }
 }

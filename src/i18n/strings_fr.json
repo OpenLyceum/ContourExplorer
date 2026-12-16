@@ -29,6 +29,15 @@
         "saddleShort": "col",
         "degenerateShort": "?",
         "levelStep": "Courbes tous les"
+      },
+      "responses": {
+        "surfaceChanged": "Surface changée pour {{formula}}.",
+        "gradientRevealed": "Gradient et pente affichés. {{derivative}}.",
+        "gradientHidden": "Gradient et pente masqués.",
+        "criticalShown": "Points critiques affichés. {{summary}}",
+        "criticalHidden": "Points critiques masqués.",
+        "probeHeight": "Sonde en ({{x}}, {{y}}), hauteur {{height}}.",
+        "probeWithSlope": "Sonde en ({{x}}, {{y}}), hauteur {{height}}, dérivée directionnelle {{slope}}."
       }
     },
     "surface": {

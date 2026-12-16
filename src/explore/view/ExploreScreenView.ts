@@ -1,7 +1,9 @@
 import { Multilink } from "scenerystack/axon";
 import { Range, roundSymmetric } from "scenerystack/dot";
+import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, Color, DragListener, Node } from "scenerystack/scenery";
 import type { ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import Colors from "../../ContourExplorerColors.js";
 import { PLOT_HEIGHT, PLOT_MARGIN, PLOT_WIDTH } from "../../ContourExplorerConstants.js";
 import {
@@ -55,7 +57,7 @@ function visibleDirectionTip(plane: Plane, point: Point, angle: number): Point {
 export class ExploreScreenView extends LabView {
   public constructor(model: ContourModel, options?: ScreenViewOptions) {
     const manager = StringManager.getInstance();
-    const { controls: s, screenSummary } = manager.getExploreA11yStrings();
+    const { controls: s, screenSummary, responses } = manager.getExploreA11yStrings();
     const { surfaceProperty, xProperty, yProperty, angleProperty, revealProperty, criticalProperty, properties } =
       model;
     const point = (): Point => [xProperty.value, yProperty.value];
@@ -201,6 +203,65 @@ export class ExploreScreenView extends LabView {
       },
       options,
     );
+
+    const surfaceUtterance = new Utterance();
+    const revealUtterance = new Utterance();
+    const criticalUtterance = new Utterance();
+    const probeUtterance = new Utterance();
+
+    const onSurfaceChange = (surface: typeof surfaceProperty.value) => {
+      surfaceUtterance.alert = StringUtils.fillIn(responses.surfaceChangedStringProperty.value, {
+        formula: plain(formula(surface)),
+      });
+      this.addAccessibleContextResponse(surfaceUtterance);
+    };
+    surfaceProperty.lazyLink(onSurfaceChange);
+
+    const onRevealChange = (revealed: boolean) => {
+      revealUtterance.alert = revealed
+        ? StringUtils.fillIn(responses.gradientRevealedStringProperty.value, {
+            derivative: plain(derivative.value),
+          })
+        : responses.gradientHiddenStringProperty.value;
+      this.addAccessibleContextResponse(revealUtterance);
+    };
+    revealProperty.lazyLink(onRevealChange);
+
+    const onCriticalChange = (shown: boolean) => {
+      criticalUtterance.alert = shown
+        ? StringUtils.fillIn(responses.criticalShownStringProperty.value, {
+            summary: criticalLine.value,
+          })
+        : responses.criticalHiddenStringProperty.value;
+      this.addAccessibleContextResponse(criticalUtterance);
+    };
+    criticalProperty.lazyLink(onCriticalChange);
+
+    const probeMultilink = Multilink.lazyMultilink([xProperty, yProperty, angleProperty], (x, y, angle) => {
+      const fValue = format(height(surfaceProperty.value, [x, y]));
+      probeUtterance.alert = revealProperty.value
+        ? StringUtils.fillIn(responses.probeWithSlopeStringProperty.value, {
+            x: format(x),
+            y: format(y),
+            height: fValue,
+            slope: format(directionalDerivative(surfaceProperty.value, [x, y], angle)),
+          })
+        : StringUtils.fillIn(responses.probeHeightStringProperty.value, {
+            x: format(x),
+            y: format(y),
+            height: fValue,
+          });
+      this.addAccessibleContextResponse(probeUtterance);
+    });
+
+    this.addDisposable({
+      dispose: () => {
+        surfaceProperty.unlink(onSurfaceChange);
+        revealProperty.unlink(onRevealChange);
+        criticalProperty.unlink(onCriticalChange);
+        probeMultilink.dispose();
+      },
+    });
   }
 
   /**
