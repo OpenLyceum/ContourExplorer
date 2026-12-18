@@ -28,7 +28,13 @@
         "maximumShort": "max",
         "saddleShort": "saddle",
         "degenerateShort": "?",
-        "levelStep": "Contours every"
+        "levelStep": "Contours every",
+        "guessPrompt": "Turn u to point straight uphill, the way f increases fastest. Then check.",
+        "checkGuess": "Check my direction",
+        "guessRight": "Right: u is {{offset}}° from ∇f, the direction of steepest ascent.",
+        "guessWrong": "Not quite: u is {{offset}}° from ∇f, the direction of steepest ascent.",
+        "guessFlat": "∇f = 0 here: no direction is uphill. Try another point.",
+        "gateReveal": "Check your direction to unlock the gradient."
       },
       "responses": {
         "surfaceChanged": "Surface changed to {{formula}}.",

@@ -11,6 +11,7 @@ import {
   sampleGrid,
   surfaces,
 } from "../src/common/model/ContourMath.js";
+import { ContourModel } from "../src/common/model/ContourModel.js";
 
 describe("contour probes", () => {
   it("gives the saddle's uphill, downhill, and level directions", () => {
@@ -85,5 +86,24 @@ describe("surface library", () => {
       expect(Math.hypot(...b)).toBeCloseTo(1, 2);
     }
     expect(contourLevels(0, 9, 9)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+});
+
+describe("steepest-ascent guess", () => {
+  it("measures u against ∇f, reveals the gradient, and asks again on a new surface", () => {
+    const model = new ContourModel();
+    expect(model.committedProperty.value).toBe(false);
+    // Bowl at (1, 1): ∇f points along 45°.
+    model.angleProperty.value = 45;
+    model.checkGuess();
+    expect(model.guessProperty.value).toBeCloseTo(0, 6);
+    expect(model.revealProperty.value).toBe(true);
+    model.angleProperty.value = 225;
+    model.checkGuess();
+    expect(model.guessProperty.value).toBeCloseTo(180, 6);
+    model.surfaceProperty.value = "saddle";
+    expect(model.committedProperty.value).toBe(false);
+    expect(model.revealProperty.value).toBe(false);
+    model.dispose();
   });
 });

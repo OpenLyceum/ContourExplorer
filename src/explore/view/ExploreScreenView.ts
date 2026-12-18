@@ -1,7 +1,7 @@
-import { Multilink } from "scenerystack/axon";
+import { Multilink, type TReadOnlyProperty } from "scenerystack/axon";
 import { Range, roundSymmetric } from "scenerystack/dot";
 import { StringUtils } from "scenerystack/phetcommon";
-import { Circle, Color, DragListener, Node } from "scenerystack/scenery";
+import { Circle, Color, DragListener, Node, RichText } from "scenerystack/scenery";
 import type { ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import Colors from "../../ContourExplorerColors.js";
@@ -9,6 +9,7 @@ import { PLOT_HEIGHT, PLOT_MARGIN, PLOT_WIDTH } from "../../ContourExplorerConst
 import {
   addPointDrag,
   arrow,
+  button,
   checkbox,
   comboBox,
   computed,
@@ -53,6 +54,9 @@ function visibleDirectionTip(plane: Plane, point: Point, angle: number): Point {
   const scale = Math.min(1, fraction(x, tx - x, PLOT_WIDTH), fraction(y, ty - y, PLOT_HEIGHT));
   return [x + (tx - x) * scale, y + (ty - y) * scale];
 }
+
+/** A guess within this many degrees of ∇f counts as pointing straight uphill. */
+const GUESS_TOLERANCE = 10;
 
 export class ExploreScreenView extends LabView {
   public constructor(model: ContourModel, options?: ScreenViewOptions) {
@@ -173,6 +177,30 @@ export class ExploreScreenView extends LabView {
       const [px, py] = visibleDirectionTip(plane, [x, y], angle);
       grip.setTranslation(px, py);
     });
+    // Predict, then reveal: the student aims u uphill and checks before ∇f can be shown.
+    const feedback = computed([model.guessProperty], () => {
+      const offset = model.guessProperty.value;
+      if (offset === null) {
+        return "";
+      }
+      if (Number.isNaN(offset)) {
+        return s.guessFlatStringProperty.value;
+      }
+      const pattern = offset <= GUESS_TOLERANCE ? s.guessRightStringProperty : s.guessWrongStringProperty;
+      return StringUtils.fillIn(pattern.value, { offset: format(offset, 0) });
+    });
+    const panelText = (value: TReadOnlyProperty<string>, bold = false) =>
+      new RichText(value, {
+        font: `${bold ? "bold " : ""}14px sans-serif`,
+        lineWrap: 290,
+        fill: Colors.textColorProperty,
+      });
+    const revealCheckbox = checkbox(s.revealStringProperty, revealProperty);
+    model.committedProperty.link((committed) => {
+      revealCheckbox.enabled = committed;
+    });
+    const checkButton = button(s.checkGuessStringProperty, () => model.checkGuess());
+    checkButton.accessibleHelpText = s.gateRevealStringProperty;
     const listParent = new Node();
     super(
       {
@@ -195,7 +223,10 @@ export class ExploreScreenView extends LabView {
           slider(s.xStringProperty, xProperty, 0.05),
           slider(s.yStringProperty, yProperty, 0.05),
           slider(s.angleStringProperty, angleProperty, 5, "°"),
-          checkbox(s.revealStringProperty, revealProperty),
+          panelText(s.guessPromptStringProperty, true),
+          checkButton,
+          panelText(feedback),
+          revealCheckbox,
           checkbox(s.criticalStringProperty, criticalProperty),
         ],
         readouts: [formulaLine, coordinates, derivative, criticalLine],

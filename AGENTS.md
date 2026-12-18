@@ -25,6 +25,12 @@ Contour Explorer (`contour-explorer`) teaches gradients, directional derivatives
 | `src/common/LabView.ts` | Shared with Circulation Lab: layout, sliders, checkbox, `comboBox`, `PlotCanvas`, `Plane`, canvas drawing helpers |
 | `src/common/Projection.ts` | Orthographic projection, shared with Double Integral Builder and Circulation Lab |
 
+## Predict, then reveal
+
+Explore asks the student to turn u straight uphill and press Check (`model.checkGuess`), which records the angle between u and ∇f and reveals ∇f. A guess within 10° counts. The reveal checkbox opens only after a check, and a new surface asks again. u now starts at 0°, off the gradient at the default probe.
+
+This sim uses neither shared gate file: the check lives in `ContourModel`.
+
 ## Compliance carve-outs
 
 None yet.

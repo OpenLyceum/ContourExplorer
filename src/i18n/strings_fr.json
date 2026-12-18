@@ -28,7 +28,13 @@
         "maximumShort": "max",
         "saddleShort": "col",
         "degenerateShort": "?",
-        "levelStep": "Courbes tous les"
+        "levelStep": "Courbes tous les",
+        "guessPrompt": "Tournez u vers la montée la plus raide, là où f augmente le plus vite. Puis vérifiez.",
+        "checkGuess": "Vérifier ma direction",
+        "guessRight": "Exact : u est à {{offset}}° de ∇f, la direction de plus forte pente.",
+        "guessWrong": "Pas tout à fait : u est à {{offset}}° de ∇f, la direction de plus forte pente.",
+        "guessFlat": "∇f = 0 ici : aucune direction ne monte. Essayez un autre point.",
+        "gateReveal": "Vérifiez votre direction pour débloquer le gradient."
       },
       "responses": {
         "surfaceChanged": "Surface changée pour {{formula}}.",

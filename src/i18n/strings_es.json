@@ -28,7 +28,13 @@
         "maximumShort": "máx",
         "saddleShort": "silla",
         "degenerateShort": "?",
-        "levelStep": "Curvas cada"
+        "levelStep": "Curvas cada",
+        "guessPrompt": "Gira u hacia la subida más empinada, donde f crece más rápido. Luego comprueba.",
+        "checkGuess": "Comprobar mi dirección",
+        "guessRight": "Correcto: u está a {{offset}}° de ∇f, la dirección de máximo ascenso.",
+        "guessWrong": "No exactamente: u está a {{offset}}° de ∇f, la dirección de máximo ascenso.",
+        "guessFlat": "∇f = 0 aquí: ninguna dirección sube. Prueba otro punto.",
+        "gateReveal": "Comprueba tu dirección para desbloquear el gradiente."
       },
       "responses": {
         "surfaceChanged": "Superficie cambiada a {{formula}}.",
