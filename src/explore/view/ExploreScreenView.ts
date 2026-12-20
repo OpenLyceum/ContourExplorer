@@ -67,11 +67,11 @@ export class ExploreScreenView extends LabView {
     const point = (): Point => [xProperty.value, yProperty.value];
     const formulaLine = computed([surfaceProperty], () => `f(x, y) = ${formula(surfaceProperty.value)}`);
     const coordinates = computed(
-      properties,
+      [surfaceProperty, xProperty, yProperty],
       () =>
         `(x, y) = (${format(xProperty.value)}, ${format(yProperty.value)})    f = ${format(height(surfaceProperty.value, point()))}`,
     );
-    const derivative = computed(properties, () => {
+    const derivative = computed([surfaceProperty, xProperty, yProperty, angleProperty, revealProperty], () => {
       if (!revealProperty.value) {
         return "∇f = ?     D<sub>u</sub>f = ?";
       }

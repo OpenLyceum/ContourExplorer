@@ -13,10 +13,23 @@
 import { StringProperty } from "scenerystack/axon";
 import { Tandem } from "scenerystack/tandem";
 import ContourExplorerColors from "../../src/ContourExplorerColors.js";
+import { surfaces } from "../../src/common/model/ContourMath.js";
+import { surfaceData } from "../../src/common/model/SurfaceData.js";
 import { ExploreScreen } from "../../src/explore/ExploreScreen.js";
+import { SurfaceScreen } from "../../src/surface/SurfaceScreen.js";
 import { describeHeadlessSoak } from "../helpers/headlessSoak.js";
 
+// Pre-warm the bounded 7-surface memo table that PlotCanvas.paintCanvas populates in round 0
+// in a browser; headless soak has no Display, so criticalLine would otherwise fault ~1 surface
+// per round into the cache depending on when criticalProperty lands true.
+for (const surface of surfaces) {
+  surfaceData(surface);
+}
+
 describeHeadlessSoak({
-  screens: () => [new ExploreScreen({ name: new StringProperty("Explore"), tandem: Tandem.OPT_OUT })],
+  screens: () => [
+    new ExploreScreen({ name: new StringProperty("Explore"), tandem: Tandem.OPT_OUT }),
+    new SurfaceScreen({ name: new StringProperty("Surface"), tandem: Tandem.OPT_OUT }),
+  ],
   tracked: () => ({ ContourExplorerColors }),
 });

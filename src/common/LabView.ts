@@ -41,10 +41,18 @@ export function computed(dependencies: Dependencies, calculate: () => string) {
   return DerivedProperty.deriveAny([localeProperty, ...dependencies], calculate);
 }
 
+const numberFormatters = new Map<string, Intl.NumberFormat>();
+
 export function format(value: number, digits = 2): string {
-  return new Intl.NumberFormat(localeProperty.value, {
-    maximumFractionDigits: digits,
-  }).format(Math.abs(value) < 10 ** -digits / 2 ? 0 : value);
+  const key = `${localeProperty.value}:${digits}`;
+  let formatter = numberFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(localeProperty.value, {
+      maximumFractionDigits: digits,
+    });
+    numberFormatters.set(key, formatter);
+  }
+  return formatter.format(Math.abs(value) < 10 ** -digits / 2 ? 0 : value);
 }
 
 function text(value: StringSource, size: number, width: number, bold = false): Text {

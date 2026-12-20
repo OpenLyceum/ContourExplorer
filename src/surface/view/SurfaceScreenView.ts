@@ -45,17 +45,18 @@ export class SurfaceScreenView extends LabView {
     const manager = StringManager.getInstance();
     const { controls: s, responses } = manager.getExploreA11yStrings();
     const { screenSummary, controls: t } = manager.getSurfaceA11yStrings();
-    const { surfaceProperty, xProperty, yProperty, angleProperty, yawProperty, properties } = model;
+    const { surfaceProperty, xProperty, yProperty, angleProperty, yawProperty } = model;
+    const screenProperties = [surfaceProperty, xProperty, yProperty, angleProperty, yawProperty] as const;
     const point = (): Point => [xProperty.value, yProperty.value];
     const plain = (markup: string) => markup.replace(/<sup>([^<]*)<\/sup>/g, "^($1)").replace(/<[^>]+>/g, "");
     const formulaLine = computed([surfaceProperty], () => `f(x, y) = ${formula(surfaceProperty.value)}`);
     const coordinates = computed(
-      properties,
+      [surfaceProperty, xProperty, yProperty],
       () =>
         `(x, y) = (${format(xProperty.value)}, ${format(yProperty.value)})    f = ${format(height(surfaceProperty.value, point()))}`,
     );
     const slope = computed(
-      properties,
+      [surfaceProperty, xProperty, yProperty, angleProperty],
       () => `D<sub>u</sub>f = ${format(directionalDerivative(surfaceProperty.value, point(), angleProperty.value))}`,
     );
     const details = computed(
@@ -64,7 +65,7 @@ export class SurfaceScreenView extends LabView {
         `${plain(formulaLine.value)}. ${coordinates.value}. ${s.angleStringProperty.value} ${format(angleProperty.value)}°. ${plain(slope.value)}. ${t.sliceStringProperty.value}.`,
     );
 
-    const plot = new PlotCanvas(properties, (context, colors) => {
+    const plot = new PlotCanvas(screenProperties, (context, colors) => {
       const surface = surfaceProperty.value;
       const data = surfaceData(surface);
       const middle = (data.floor + data.ceiling) / 2;
