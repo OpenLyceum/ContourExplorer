@@ -1,66 +1,39 @@
-# Implementation Notes — Contour Explorer
+# Contour Explorer — Implementation Notes
 
-## Architecture & File Map
+How the code is organised and why. The mathematics, ranges and defaults are in [model.md](model.md).
 
-The simulation follows the standard SceneryStack bootstrap chain (`src/main.ts` imports `src/brand.ts` → `src/splash.ts` → `src/assert.ts` → `src/init.ts` first) and registers two screens that share a common model class (`ContourModel`, instantiated independently per screen):
+## Architecture
 
-| Screen package | Screen | View | Keyboard help |
-|---|---|---|---|
-| `src/explore/` | `ExploreScreen.ts` | `ExploreScreenView.ts` | `ExploreKeyboardHelpContent.ts` |
-| `src/surface/` | `SurfaceScreen.ts` | `SurfaceScreenView.ts` | `SurfaceKeyboardHelpContent.ts` |
+Two screens, `src/explore/` and `src/surface/`, each with its own instance of one model class.
 
-### Core & Shared Modules
+- `src/common/model/ContourModel.ts`: surface, probe \(x, y\), angle, `revealProperty`, `criticalProperty`, `yawProperty` (Surface screen only), and the Explore guess (`guessProperty`, `committedProperty`, `checkGuess()`).
+- `src/common/model/ContourMath.ts`: pure functions — the surface library, `direction`, `directionalDerivative`, `classify`, `criticalPoints`, `contourLevels`, `sampleGrid`, `contourSegments`.
+- `src/common/model/SurfaceData.ts`: `surfaceData(surface)` computes everything that does not depend on the probe — grid, percentile range, full height range, levels, contour segments, critical points, `gradientScale` — once per surface and caches it in a module-level `Map`.
+- `src/common/LabView.ts`: shared screen shell, `PlotCanvas`, `Plane` and control helpers. `src/common/Projection.ts`: orthographic projection.
+- Views: `ExploreScreenView.ts` (colour map, contours, probe, u grip, guess panel) and `SurfaceScreenView.ts` (mesh, slice, slice graph on the same canvas).
 
-- `src/ContourExplorerConstants.ts`: Hoisted layout dimensions (`SCREEN_VIEW_MARGIN`, `PANEL_CORNER_RADIUS`, `PLOT_WIDTH = 590`, `PLOT_HEIGHT = 420`, `PLOT_MARGIN`, `PANEL_MIN_WIDTH`, `PANEL_GAP`, `TITLE_TO_PLOT_GAP`), 3D surface & slice layout constants (`SURFACE_MESH = 26`, `SURFACE_PITCH = 32`, `SURFACE_VIEW`, `SURFACE_SLICE`, `SLICE_HALF = 2`, `SURFACE_RELIEF = 2.2`, `YAW_PER_PIXEL = 0.4`), and contour-grid constants (`EXTENT = 2.35`, `GRID = 100`, `CONTOUR_LEVEL_COUNT = 9`).
-- `src/ContourExplorerColors.ts`: `ProfileColorProperty` color definitions supporting default and Projector Mode profiles.
-- `src/ContourExplorerNamespace.ts`: Simulation namespace registration.
-- `src/common/model/ContourMath.ts`: Pure math library—7 surfaces (`surfaces`, `formula`, `height`, `gradient`), `direction`, `directionalDerivative`, Hessian `classify`, Newton `criticalPoints`, `contourLevels`, `sampleGrid`, and marching-squares `contourSegments`.
-- `src/common/model/SurfaceData.ts`: Lazy per-surface memoized cache (`surfaceData`) storing the sampled height grid, percentile range (`low`, `high`), full 3D height bounds (`floor`, `ceiling`), contour levels and marching-squares segments, critical points, and fixed `gradientScale`.
-- `src/common/model/ContourModel.ts`: Reactive Axon model owning `surfaceProperty`, `xProperty`, `yProperty`, `angleProperty`, `revealProperty`, `criticalProperty`, and `yawProperty`.
-- `src/common/LabView.ts`: Shared screen shell and widget helpers kept in sync with `CirculationLab` (`LabView`, `PlotCanvas`, `Plane`, `computed`, `format`, `slider`, `checkbox`, `comboBox`, `button`, `choice`, `addPointDrag`, and canvas primitives `line`, `arrow`, `dot`, `plotLabel`).
-- `src/common/LabScreenSummaryContent.ts`: Extracted `ScreenSummaryContent` subclass used by `LabView`.
-- `src/common/Projection.ts`: Orthographic 3D projection (`orthographic`) shared with `CirculationLab` and `DoubleIntegralBuilder`.
-- `src/common/ContourExplorerButtonOptions.ts`, `src/common/ContourExplorerPanel.ts`, `src/common/ContourExplorerScreenIcons.ts`: Shared styling, panel wrapper, and screen icons.
+## Key design decisions
 
-## Rendering Details
+- **`LabView.ts` is shared with CirculationLab** and `Projection.ts` with CirculationLab and DoubleIntegralBuilder; keep the copies identical apart from the prefix.
+- **Per-surface cache.** Sampling 101² points, marching nine levels and running Newton from 169 seeds is too slow to repeat per frame; only the probe's own level curve is traced live (`contourSegments` on the cached grid).
+- **Fixed gradient scale per surface** (`0.9 / p75(|∇f|)`), not per probe, so the arrow's length shows how steep the surface is there.
+- **The guess lives in `ContourModel`**, not in the shared `Prediction`/`GatedNode` files the other math sims use: the answer is an angle, judged with `atan2(|u × ∇f|, u · ∇f)` (accurate near 0° and 180°, where `acos` is not), and the reveal is a checkbox enabled by `committedProperty`. A surface change clears the guess and the reveal in the constructor's `lazyLink`.
+- **u starts at 0°** so the default state is not already the answer.
+- **The Hessian is differenced from the analytic gradient**, so no surface needs hand-written second derivatives.
 
-- **Explore screen (`ExploreScreenView.ts`):**
-  - Paints the height color map cell-by-cell (`paintColorMap`), blending each cell’s color with `panelBackgroundColorProperty` via `Color.interpolateRGBA` and painting opaque slightly overlapping rectangles (`+0.7` px) so adjacent cells leave no antialiasing seams.
-  - Draws cached marching-squares contours from `surfaceData`, then computes the live probe level curve via `contourSegments(data.grid, EXTENT, height(surface, point))` and its perpendicular tangent line.
-  - Clamps the displayed direction arrow tip (`visibleDirectionTip`) to an inset box inside the `590 × 420` canvas so the tip drag grip remains accessible even when the probe sits near a border.
-- **Surface screen (`SurfaceScreenView.ts`):**
-  - Builds a `26 × 26` quad mesh, projects corners via `orthographic(yaw, 32, 52, [190, 250])`, and depth-sorts quads (painter’s algorithm) before drawing the 3D slice curve, tangent arrow, and probe dot.
-  - Draws the 1D slice plot \(g(t) = f(\mathbf{p} + t\mathbf{u})\) directly on the right side of the same `PlotCanvas` (`SURFACE_SLICE = { left: 395, right: 575, top: 70, bottom: 330 }`), including the tangent segment endpoints in the vertical auto-scaling bounds so the tangent never clips outside the axes.
+## Rendering
 
-## Interactive Handles & Keyboard Navigation
+- Colour map: one opaque rectangle per cell, blended with the panel background and enlarged by 0.7 px, so antialiased cell edges leave no seams.
+- The u arrow tip is pulled in along its own direction (`visibleDirectionTip`) so the grip stays on the 590 × 420 canvas.
+- Surface: a 26 × 26 quad mesh projected with `orthographic(yaw, 32, 52, [190, 250])`, painter-sorted, then the slice and tangent. The slice graph uses the right part of the same canvas (`SURFACE_SLICE`), and its vertical range includes the tangent's ends so the tangent is never clipped.
 
-| Screen | Direct pointer interaction | Keyboard interaction |
-|---|---|---|
-| **Explore** | Drag anywhere on the plot (`addPointDrag`) to move the probe `(x, y)`; drag the pointer-only `Circle` grip at the tip of `u` to rotate direction angle `θ` | Tab to the plot target to move `(x, y)` with arrow keys (`0.05` step; Shift `0.01`), or use the surface combo box, `x`/`y`/angle sliders, and Reveal / Critical points checkboxes |
-| **Surface** | Drag horizontally across the 3D view (`x < SLICE.left - 15`) to rotate yaw (`YAW_PER_PIXEL = 0.4`) | Use the surface combo box and the `x`, `y`, direction angle, and view-angle sliders |
+## Accessibility
 
-## Accessibility, Localization & Preferences
+- Explore: drag anywhere on the plot (or Tab to it and use the arrow keys, 0.05, Shift 0.01) to move the probe. The grip on u's tip is pointer only; the angle slider is the keyboard path.
+- Surface: horizontal drag on the 3D part of the canvas turns the view at 0.4° per pixel (pointer only); the view-angle slider is the keyboard path.
+- Explore announces surface changes, reveal on/off (with the derivative readout), critical points shown, and probe moves as context responses. The live `details` text carries the formula, probe, angle, derivatives (as `?` until revealed) and critical points.
 
-- **PDOM structure:** `LabView` wraps `title`, `plot`, `panel`, `reset`, and `listParent` inside an inner `content` `Node` with `pdomOrder: [config.plot, panel, reset]` rather than setting `pdomOrder` on `ScreenView`.
-- **Summaries & keyboard help:** Live screen descriptions pass through `LabScreenSummaryContent`; each screen pairs with its own `*KeyboardHelpContent.ts`.
-- **Localization:** Dynamic locale switching via `src/i18n/StringManager.ts` and `src/i18n/strings_en.json`, `src/i18n/strings_es.json`, and `src/i18n/strings_fr.json`.
-- **Preferences & query parameters:** `src/main.ts` enables Projector Mode, Interactive Highlights, and Dynamic Locale. Simulation-specific scaffolding lives in `src/preferences/ContourExplorerPreferencesModel.ts`, `src/preferences/ContourExplorerPreferencesNode.ts`, and `src/preferences/contourExplorerQueryParameters.ts` (currently no custom preferences or public query parameters).
+## Testing
 
-## Disposal & Memory Management
-
-- `ContourModel` stores all seven Axon properties in `readonly properties` and disposes each in `dispose()`.
-- `PlotCanvas` unlinks model, color, and locale dependencies on disposal.
-- `addPointDrag`, the Explore direction `grip` (`Circle` + `DragListener`), and the Surface yaw overlay (`Rectangle` + `DragListener`) register their listeners and child nodes with `plot.addDisposable(...)`. Note that `ExploreScreenView` creates a `Multilink` syncing the direction grip to `(x, y, angle)` on the long-lived screen view.
-
-## Tooling & Testing
-
-- **Runtime & stack:** Node `>=26`, TypeScript 7, Biome, Vite 8, SceneryStack 3, Knip (`npm run check:unused`), and dependency-cruiser (`npm run check:architecture`).
-- **Unit & model tests (Vitest + happy-dom):**
-  - `tests/setup.ts`: test environment setup.
-  - `tests/contour-math.test.ts`: verifies saddle/bowl directional derivatives, analytic gradients against finite differences across all 7 surfaces, critical-point detection and Hessian classification, `contourLevels`, and marching-squares accuracy.
-  - `tests/memory-leak.test.ts` (with `tests/helpers/memoryLeak.ts`): verifies GC reclamation and disposal idempotency for `ContourModel`.
-- **Policy & architecture tests:** `tests/architecture.node-test.ts` and `tests/biome-plugins.node-test.ts` (`npm run test:architecture`).
-- **Browser, soak & fuzz tests (Playwright / Vitest):**
-  - `tests/browser/plot-keyboard.spec.ts` (`npm run test:browser`): Playwright keyboard tests on plot controls.
-  - `tests/soak/headless.soak.ts` (with `tests/helpers/headlessSoak.ts`) and `tests/soak/browser.spec.ts` (`npm run test:soak`).
-  - `tests/fuzz/fuzz.spec.ts` (`npm run test:fuzz`, `test:fuzz:quick`, `test:fuzz:long`).
+- `tests/contour-math.test.ts`: saddle uphill/downhill/level directions and zero slope at the centre; unit directions; every analytic gradient against finite differences; critical points and their classification; marching squares; the steepest-ascent guess (angle measured, gradient revealed, cleared on a new surface).
+- `tests/browser/plot-keyboard.spec.ts`: keyboard operation of the plot in a real browser.

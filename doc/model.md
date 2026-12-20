@@ -1,72 +1,74 @@
-# Model — Contour Explorer
+# Contour Explorer — Model
 
-Contour Explorer models scalar functions of two variables \(z = f(x, y)\), their level curves, gradients, directional derivatives, critical points, and directional cross-sections across two screens: **Explore** (2D contour map) and **Surface** (3D surface mesh and 1D slice graph).
+The mathematics behind Contour Explorer: functions \(z = f(x, y)\), their level curves, gradients, directional derivatives and critical points. How the code is organised is in [implementation-notes.md](implementation-notes.md).
 
-## Surface Library
+## Overview
 
-Both screens choose from seven smooth surfaces over the square domain \(|x|, |y| \le 2.35\) (`EXTENT = 2.35`):
+Two screens share one surface library and the same probe \(\mathbf{p} = (x, y)\) and direction \(\mathbf{u}\) (each screen keeps its own copy):
 
-| Key | Formula \(f(x, y)\) | Analytic gradient \(\nabla f(x, y)\) | Notable critical points in \([-2.35, 2.35]^2\) |
+- **Explore** (Contour Map): a shaded contour map. Students move the probe, turn \(\mathbf{u}\), predict the direction of steepest ascent, then reveal \(\nabla f\) and \(D_{\mathbf{u}}f\), and can mark the critical points.
+- **Surface** (3D Surface & Directional Slice): the surface \(z = f(x, y)\) in 3D with the slice along \(\mathbf{u}\), and beside it the graph of \(g(t) = f(\mathbf{p} + t\mathbf{u})\) with its tangent at \(t = 0\), whose slope is \(D_{\mathbf{u}}f\).
+
+## Surfaces
+
+Seven smooth surfaces on the square \(|x|, |y| \le 2.35\). Gradients are analytic (`src/common/model/ContourMath.ts`).
+
+| Key | \(f(x, y)\) | \(\nabla f\) | Critical points in the square |
 |---|---|---|---|
-| `bowl` | \(x^2 + y^2\) | \((2x,\, 2y)\) | Minimum at \((0, 0)\) |
-| `saddle` | \(x^2 - y^2\) | \((2x,\, -2y)\) | Saddle at \((0, 0)\) |
-| `monkey` | \(x^3 - 3xy^2\) | \((3x^2 - 3y^2,\, -6xy)\) | Degenerate critical point at \((0, 0)\) |
-| `hill` | \(3e^{-(x^2 + y^2)}\) | \(-2f(x,y)\,(x,\, y)\) | Maximum at \((0, 0)\) |
-| `twoHills` | \(2e^{-((x-1)^2 + y^2)} + 1.5e^{-((x+1)^2 + (y-0.6)^2)}\) | Sum of the two Gaussian gradients | Two maxima and an intervening saddle |
-| `waves` | \(2\sin x \cos y\) | \((2\cos x \cos y,\, -2\sin x \sin y)\) | Maxima/minima at \((\pm\pi/2, 0)\) and saddles at \((0, \pm\pi/2)\) |
-| `valley` | \(0.2\bigl((1 - x)^2 + 5(y - x^2)^2\bigr)\) | \(\bigl(0.2[-2(1-x) - 20x(y-x^2)],\, 2(y-x^2)\bigr)\) | Minimum at \((1, 1)\) along a curved Rosenbrock-like valley |
+| `bowl` | \(x^2 + y^2\) | \((2x, 2y)\) | minimum at the origin |
+| `saddle` | \(x^2 - y^2\) | \((2x, -2y)\) | saddle at the origin |
+| `monkey` | \(x^3 - 3xy^2\) | \((3x^2 - 3y^2, -6xy)\) | degenerate point at the origin |
+| `hill` | \(3e^{-(x^2 + y^2)}\) | \(-2f\,(x, y)\) | maximum at the origin |
+| `twoHills` | \(2e^{-((x-1)^2 + y^2)} + 1.5e^{-((x+1)^2 + (y-0.6)^2)}\) | sum of the two bump gradients | two maxima and a saddle between them |
+| `waves` | \(2\sin x \cos y\) | \((2\cos x \cos y, -2\sin x \sin y)\) | maxima, minima and saddles (e.g. max at \((\pi/2, 0)\), saddle at \((0, \pi/2)\)) |
+| `valley` | \(0.2\bigl((1 - x)^2 + 5(y - x^2)^2\bigr)\) | \(\bigl(0.2[-2(1 - x) - 20x(y - x^2)],\ 2(y - x^2)\bigr)\) | minimum at \((1, 1)\) in a curved, Rosenbrock-like valley |
 
-## Gradients, Directional Derivatives & Level Curves
+## Gradient and directional derivative
 
-At a probe point \(\mathbf{p} = (x, y)\) and direction angle \(\theta\) (measured counterclockwise from the positive \(x\)-axis), the unit direction vector is
-\[
-\mathbf{u} = (\cos\theta,\, \sin\theta),
-\]
-and the directional derivative is
+With \(\theta\) measured counterclockwise from the \(+x\) axis, \(\mathbf{u} = (\cos\theta, \sin\theta)\) and
+
 \[
 D_{\mathbf{u}} f(\mathbf{p}) = \nabla f(\mathbf{p}) \cdot \mathbf{u}.
 \]
 
-- The **level curve** through \(\mathbf{p}\) is the set \(f(x, y) = f(\mathbf{p})\). Where \(\|\nabla f(\mathbf{p})\| > 0\), its tangent line is perpendicular to \(\nabla f(\mathbf{p})\), with unit tangent \((-\partial_y f, \partial_x f) / \|\nabla f\|\).
-- On the saddle at \((1, 1)\), \(\nabla f = (2, -2)\) and \(\theta = 45^\circ\) gives \(D_{\mathbf{u}}f = 0\) along the zero contour; at \((0, 0)\), \(D_{\mathbf{u}}f = 0\) in every direction even though the surface rises along \(x\) and falls along \(y\).
+The level curve through \(\mathbf{p}\) is \(f = f(\mathbf{p})\); where \(\nabla f \neq \mathbf{0}\) its tangent is perpendicular to \(\nabla f\). Two cases worth showing on the saddle: at \((1, 1)\), \(\nabla f = (2, -2)\) and \(\theta = 45°\) gives \(D_{\mathbf{u}}f = 0\) along the level curve; at the origin, \(D_{\mathbf{u}}f = 0\) in every direction although the surface rises along \(x\) and falls along \(y\).
 
----
+## Explore
 
-## Screen Models
+- **Contours:** \(f\) is sampled on a 100 × 100-cell grid (101 × 101 points) over the square. About nine round levels (steps of 1, 2 or 5 × 10ⁿ) between the 1st and 90th percentiles of the sampled values are traced. The cells are shaded by height in two hues, split at 0 when that range crosses zero and at its middle otherwise.
+- **Probe:** the level curve through \(\mathbf{p}\) is highlighted with its tangent line; \(\mathbf{u}\) is drawn 0.8 units long (shortened near the border so its tip stays on the plot).
+- **Predict, then reveal:** students turn \(\mathbf{u}\) to where they think the surface rises fastest and press **Check**. The sim reports the angle between \(\mathbf{u}\) and \(\nabla f\); within 10° counts as right, and a flat point (\(\nabla f = \mathbf{0}\)) is reported as such. Only after a check can **Reveal** be turned on; until then the readout shows \(\nabla f = ?\) and \(D_{\mathbf{u}}f = ?\). A new surface asks again and hides the gradient. \(\mathbf{u}\) starts at 0°, which is not uphill at the default probe.
+- **Reveal** draws \(\nabla f\) at a fixed scale per surface (0.9 units for the 75th-percentile \(|\nabla f|\) on the grid), so arrow length compares steepness across the map, plus the projection of \(\nabla f\) on the line of \(\mathbf{u}\), whose signed length is \(D_{\mathbf{u}}f\).
+- **Show critical points** marks and lists each critical point in the square as minimum, maximum, saddle or degenerate.
 
-### 1. Explore (`Contour Map`)
+## Surface
 
-- **Color map & contours:** Samples \(f\) on a \(100 \times 100\) grid (`GRID = 100`) over \([-2.35, 2.35]^2\). Grid cells are shaded by height relative to a midpoint (zero when the surface crosses zero, otherwise the midpoint of the 1st–90th percentile height range). Approximately \(9\) evenly spaced round contour levels (`CONTOUR_LEVEL_COUNT = 9`, steps of \(1, 2, 5 \times 10^n\)) spanning the 1st to 90th percentile of sampled values are traced by marching squares; the level step is displayed at the top-left of the plot.
-- **Probe & direction:** Highlights the level curve through \(\mathbf{p}\) together with its dashed tangent line, and draws \(\mathbf{u}\) (nominal length \(0.8\) model units, shortened near the plot border so its tip grip stays inside the canvas).
-- **Reveal \(\nabla f\) and \(D_{\mathbf{u}}f\):** When enabled, draws \(\nabla f\) using a fixed per-surface scale (`0.9 / p75(|∇f|)`) so arrow lengths reflect relative steepness across the surface, together with the orthogonal projection of \(\nabla f\) onto the line of \(\mathbf{u}\) (signed length \(D_{\mathbf{u}}f\)). When unchecked, numeric \(\nabla f\) and \(D_{\mathbf{u}}f\) readouts display `?` so students can estimate before checking.
-- **Show critical points:** Marks and lists all critical points found inside \([-2.35, 2.35]^2\), classified as `minimum`, `maximum`, `saddle`, or `degenerate`.
+The surface is drawn as a 26 × 26 mesh seen at a fixed 32° pitch and a yaw the student controls. Heights are scaled so the full range of \(f\) on the square spans 2.2 units, so every surface fits; the probe and slice use the same scale. The slice \(g(t) = f(\mathbf{p} + t\mathbf{u})\), \(t \in [-2, 2]\), is drawn on the surface (clipped to the square) and graphed beside it with its tangent at \(t = 0\) (slope \(D_{\mathbf{u}}f\)).
 
-### 2. Surface (`3D Surface & Directional Slice`)
+## Controls, ranges and defaults
 
-- **3D surface view:** Renders \(z = f(x, y)\) as a depth-sorted \(26 \times 26\) quadrilateral mesh (`SURFACE_MESH = 26`) using orthographic projection at fixed pitch \(32^\circ\) and user-controlled yaw. Vertical relief is linearly scaled to `SURFACE_RELIEF = 2.2` model units between the sampled floor and ceiling heights so every surface fits comfortably in view; the probe, slice curve, and tangent arrow share the exact same vertical scale.
-- **Directional slice & 1D graph:** Traces the cross-section \(g(t) = f(\mathbf{p} + t\mathbf{u})\) for \(t \in [-2, 2]\) (`SLICE_HALF = 2`, clipped to the \([-2.35, 2.35]^2\) domain on the 3D mesh) and draws the tangent segment of slope \(D_{\mathbf{u}}f\) centered at \(t = 0\) (half-span \(0.7\)). Beside the 3D view, a 2D graph plots \(g(t)\) against \(t\) with its tangent line at \(t = 0\), directly linking the 3D surface slice to single-variable differentiation.
-
----
-
-## Controls, Ranges & Defaults
-
-Each screen owns an independent `ContourModel` instance with these shared properties:
-
-| Control | Screen(s) | Range | Default | Step |
+| Control | Screen | Range | Default | Step |
 |---|---|---|---|---|
-| Surface | Explore, Surface | 7 surfaces | `bowl` | — |
-| Probe \(x\) | Explore, Surface | \([-2.3, 2.3]\) | \(1\) | \(0.05\) |
-| Probe \(y\) | Explore, Surface | \([-2.3, 2.3]\) | \(1\) | \(0.05\) |
-| Direction angle \(\theta\) | Explore, Surface | \([0^\circ, 360^\circ]\) | \(45^\circ\) | \(5^\circ\) |
-| Reveal \(\nabla f\) and \(D_{\mathbf{u}}f\) | Explore | boolean | `false` | — |
-| Show critical points | Explore | boolean | `false` | — |
-| View angle (yaw) | Surface | \([-90^\circ, 90^\circ]\) | \(-35^\circ\) | \(5^\circ\) |
+| Surface | both | 7 surfaces | `bowl` | — |
+| Probe \(x\), \(y\) | both | \([-2.3, 2.3]\) | \((1, 1)\) | 0.05 |
+| Direction \(\theta\) | both | \([0°, 360°]\) | 0° | 5° |
+| Reveal \(\nabla f\) and \(D_{\mathbf{u}}f\) | Explore | on/off, after a check | off | — |
+| Show critical points | Explore | on/off | off | — |
+| View angle (yaw) | Surface | \([-90°, 90°]\) | −35° | 5° |
 
----
+## Numerical methods
 
-## Numerical Algorithms & Simplifications
+- **Marching squares:** each grid cell's level crossings are placed by linear interpolation along its edges; where all four edges cross (a saddle cell), crossings are paired in order around the cell, with no further disambiguation.
+- **Critical points:** Newton's method on \(\nabla f = \mathbf{0}\) from a 13 × 13 grid of seeds, at most 40 steps, with the Hessian from central differences (\(h = 10^{-5}\)) of the analytic gradient. A point is kept if \(|\nabla f| < 10^{-8}\) inside the square, merged with any found within \(10^{-4}\). Newton stalls where \(\det H = 0\), so the origin is also tested directly (the monkey saddle).
+- **Classification:** \(|\det H| < 10^{-6}\) is degenerate; otherwise \(\det H < 0\) is a saddle, \(f_{xx} > 0\) a minimum, \(f_{xx} < 0\) a maximum.
 
-- **Marching squares:** Level curves (`contourSegments`) are extracted cell-by-cell on the \(100 \times 100\) grid with linear interpolation along each crossed cell edge. At saddle intersections where a level passes through all four cell edges, segments pair consecutive edge crossings without disambiguation beyond the fine grid resolution.
-- **Critical-point finder:** Runs 2D Newton’s method on \(\nabla f = \mathbf{0}\) for up to \(40\) iterations from a \(13 \times 13\) grid of starting points over \([-2.35, 2.35]^2\), using central finite differences (\(h = 10^{-5}\)) of the analytic gradient to form the Hessian \(H\). Converged points (\(\|\nabla f\| < 10^{-8}\)) inside the domain are deduplicated within \(10^{-4}\) units. Because Newton’s method stalls where \(\det H = 0\) (such as the monkey saddle), the origin \((0, 0)\) is also tested directly.
-- **Second-derivative classification:** Points with \(|\det H| < 10^{-6}\) are classified as `degenerate`; otherwise \(\det H < 0\) is `saddle`, \(f_{xx} > 0\) is `minimum`, and \(f_{xx} < 0\) is `maximum`.
-- **Percentile contour bounds:** Selecting contour levels between the 1st and 90th percentiles prevents steep outer rims (e.g., on the Rosenbrock valley or monkey saddle) from compressing contours out of the central region of interest.
+## Simplifications and assumptions
+
+- Contour levels span the 1st–90th percentile of the sampled values, so steep rims (valley, monkey saddle) do not crowd the middle out; the highest parts of a surface may have no contour.
+- Contours, the colour map and the 3D mesh come from a finite grid, so a level curve is a polyline accurate to the grid spacing (0.047 units on the map).
+- Only critical points inside the square are found and listed.
+- The vertical scale of the 3D view is normalised per surface, so heights are not comparable between surfaces.
+
+## References
+
+- No external data. The topics are the standard partial-derivatives material of multivariable calculus, e.g. OpenStax *Calculus Volume 3*, chapter *Differentiation of Functions of Several Variables*.
