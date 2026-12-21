@@ -31,6 +31,8 @@ Explore asks the student to turn u straight uphill and press Check (`model.check
 
 This sim uses neither shared gate file: the check lives in `ContourModel`.
 
+The `predictFirst` preference (`?predictFirst=false`, or Preferences → Simulation) turns the gate off in `ExploreScreenView`: Reveal is enabled without a check and the guess panel is hidden. A second preference, `showColorMap`, drops the height shading behind the contours.
+
 ## Compliance carve-outs
 
 None yet.

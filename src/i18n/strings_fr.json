@@ -60,6 +60,8 @@
     }
   },
   "preferences": {
-    "title": "Simulation"
+    "title": "Simulation",
+    "predictFirst": "Demander une estimation de la pente maximale avant de révéler ∇f (Explorer)",
+    "showColorMap": "Colorer la carte de niveaux selon l'altitude (Explorer)"
   }
 }

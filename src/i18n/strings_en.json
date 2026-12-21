@@ -60,6 +60,8 @@
     }
   },
   "preferences": {
-    "title": "Simulation"
+    "title": "Simulation",
+    "predictFirst": "Ask for an uphill guess before revealing ∇f (Explore)",
+    "showColorMap": "Shade the contour map by height (Explore)"
   }
 }

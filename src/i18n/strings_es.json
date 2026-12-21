@@ -60,6 +60,8 @@
     }
   },
   "preferences": {
-    "title": "Simulación"
+    "title": "Simulación",
+    "predictFirst": "Pedir una estimación de la máxima pendiente antes de revelar ∇f (Explorar)",
+    "showColorMap": "Colorear el mapa de contorno según la altura (Explorar)"
   }
 }

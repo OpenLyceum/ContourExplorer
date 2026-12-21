@@ -1,7 +1,7 @@
 import { Multilink, type TReadOnlyProperty } from "scenerystack/axon";
 import { Range, roundSymmetric } from "scenerystack/dot";
 import { StringUtils } from "scenerystack/phetcommon";
-import { Circle, Color, DragListener, Node, RichText } from "scenerystack/scenery";
+import { Circle, Color, DragListener, Node, RichText, VBox } from "scenerystack/scenery";
 import type { ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import Colors from "../../ContourExplorerColors.js";
@@ -35,6 +35,7 @@ import {
 import { type ContourModel, EXTENT } from "../../common/model/ContourModel.js";
 import { type SurfaceData, surfaceData } from "../../common/model/SurfaceData.js";
 import { StringManager } from "../../i18n/StringManager.js";
+import type { ContourExplorerPreferencesModel } from "../../preferences/ContourExplorerPreferencesModel.js";
 
 const DOMAIN = new Range(-EXTENT, EXTENT);
 const DIRECTION_LENGTH = 0.8;
@@ -59,11 +60,12 @@ function visibleDirectionTip(plane: Plane, point: Point, angle: number): Point {
 const GUESS_TOLERANCE = 10;
 
 export class ExploreScreenView extends LabView {
-  public constructor(model: ContourModel, options?: ScreenViewOptions) {
+  public constructor(model: ContourModel, preferences: ContourExplorerPreferencesModel, options?: ScreenViewOptions) {
     const manager = StringManager.getInstance();
     const { controls: s, screenSummary, responses } = manager.getExploreA11yStrings();
     const { surfaceProperty, xProperty, yProperty, angleProperty, revealProperty, criticalProperty, properties } =
       model;
+    const { predictFirstProperty, showColorMapProperty } = preferences;
     const point = (): Point => [xProperty.value, yProperty.value];
     const formulaLine = computed([surfaceProperty], () => `f(x, y) = ${formula(surfaceProperty.value)}`);
     const coordinates = computed(
@@ -96,10 +98,12 @@ export class ExploreScreenView extends LabView {
         `${plain(formulaLine.value)}. ${coordinates.value}. ${s.angleStringProperty.value} ${format(angleProperty.value)}°. ${plain(derivative.value)}. ${criticalLine.value}`,
     );
     const plane = new Plane(DOMAIN, DOMAIN);
-    const plot = new PlotCanvas(properties, (context, colors) => {
+    const plot = new PlotCanvas([...properties, showColorMapProperty], (context, colors) => {
       const surface = surfaceProperty.value;
       const data = surfaceData(surface);
-      ExploreScreenView.paintColorMap(context, plane, data);
+      if (showColorMapProperty.value) {
+        ExploreScreenView.paintColorMap(context, plane, data);
+      }
       plane.axes(context, colors);
       for (const segments of data.contours) {
         for (const [a, b] of segments) {
@@ -196,11 +200,24 @@ export class ExploreScreenView extends LabView {
         fill: Colors.textColorProperty,
       });
     const revealCheckbox = checkbox(s.revealStringProperty, revealProperty);
-    model.committedProperty.link((committed) => {
-      revealCheckbox.enabled = committed;
-    });
+    // With the "predict first" preference off, Reveal works without a checked guess.
+    const revealGateMultilink = Multilink.multilink(
+      [model.committedProperty, predictFirstProperty],
+      (committed, predictFirst) => {
+        revealCheckbox.enabled = committed || !predictFirst;
+        if (!revealCheckbox.enabled) {
+          revealProperty.value = false;
+        }
+      },
+    );
     const checkButton = button(s.checkGuessStringProperty, () => model.checkGuess());
     checkButton.accessibleHelpText = s.gateRevealStringProperty;
+    const guessBox = new VBox({
+      spacing: 8,
+      align: "left",
+      visibleProperty: predictFirstProperty,
+      children: [panelText(s.guessPromptStringProperty, true), checkButton, panelText(feedback)],
+    });
     const listParent = new Node();
     super(
       {
@@ -223,9 +240,7 @@ export class ExploreScreenView extends LabView {
           slider(s.xStringProperty, xProperty, 0.05),
           slider(s.yStringProperty, yProperty, 0.05),
           slider(s.angleStringProperty, angleProperty, 5, "°"),
-          panelText(s.guessPromptStringProperty, true),
-          checkButton,
-          panelText(feedback),
+          guessBox,
           revealCheckbox,
           checkbox(s.criticalStringProperty, criticalProperty),
         ],
@@ -291,6 +306,8 @@ export class ExploreScreenView extends LabView {
         revealProperty.unlink(onRevealChange);
         criticalProperty.unlink(onCriticalChange);
         probeMultilink.dispose();
+        revealGateMultilink.dispose();
+        guessBox.dispose();
       },
     });
   }

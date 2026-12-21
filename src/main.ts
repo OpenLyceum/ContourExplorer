@@ -32,10 +32,10 @@ onReadyToLaunch(() => {
   const stringManager = StringManager.getInstance();
 
   // Simulation-specific preferences; initial values come from contourExplorerQueryParameters.
-  const simPreferences = new ContourExplorerPreferencesModel();
+  const simPreferences = new ContourExplorerPreferencesModel(Tandem.ROOT.createTandem("preferences"));
 
   const screens = [
-    new ExploreScreen({
+    new ExploreScreen(simPreferences, {
       name: stringManager.getScreenNames().exploreStringProperty,
       tandem: Tandem.ROOT.createTandem("exploreScreen"),
       backgroundColorProperty: ContourExplorerColors.backgroundColorProperty,

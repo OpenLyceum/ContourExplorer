@@ -16,6 +16,7 @@ import ContourExplorerColors from "../../src/ContourExplorerColors.js";
 import { surfaces } from "../../src/common/model/ContourMath.js";
 import { surfaceData } from "../../src/common/model/SurfaceData.js";
 import { ExploreScreen } from "../../src/explore/ExploreScreen.js";
+import { ContourExplorerPreferencesModel } from "../../src/preferences/ContourExplorerPreferencesModel.js";
 import { SurfaceScreen } from "../../src/surface/SurfaceScreen.js";
 import { describeHeadlessSoak } from "../helpers/headlessSoak.js";
 
@@ -28,7 +29,10 @@ for (const surface of surfaces) {
 
 describeHeadlessSoak({
   screens: () => [
-    new ExploreScreen({ name: new StringProperty("Explore"), tandem: Tandem.OPT_OUT }),
+    new ExploreScreen(new ContourExplorerPreferencesModel(), {
+      name: new StringProperty("Explore"),
+      tandem: Tandem.OPT_OUT,
+    }),
     new SurfaceScreen({ name: new StringProperty("Surface"), tandem: Tandem.OPT_OUT }),
   ],
   tracked: () => ({ ContourExplorerColors }),

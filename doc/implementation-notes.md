@@ -21,6 +21,18 @@ Two screens, `src/explore/` and `src/surface/`, each with its own instance of on
 - **u starts at 0°** so the default state is not already the answer.
 - **The Hessian is differenced from the analytic gradient**, so no surface needs hand-written second derivatives.
 
+## Query parameters and preferences
+
+Declared and documented in `src/preferences/contourExplorerQueryParameters.ts`; both are
+`public` and both are live Preferences → Simulation checkboxes. `main.ts` builds one
+`ContourExplorerPreferencesModel` and passes it positionally to `ExploreScreen`; Reset All does
+not touch preferences.
+
+| Parameter | Type (default) | Effect in `ExploreScreenView` |
+|---|---|---|
+| `predictFirst` | boolean (`true`) | Off: the Reveal checkbox is enabled without a checked guess and the guess prompt, Check button and feedback are hidden. Turning it back on with no guess checked clears the reveal. `ContourModel` is unchanged. |
+| `showColorMap` | boolean (`true`) | Off: `paintColorMap` is skipped, leaving the contour lines alone. The Surface screen's mesh shading is unaffected. |
+
 ## Rendering
 
 - Colour map: one opaque rectangle per cell, blended with the panel background and enlarged by 0.7 px, so antialiased cell edges leave no seams.
@@ -36,4 +48,5 @@ Two screens, `src/explore/` and `src/surface/`, each with its own instance of on
 ## Testing
 
 - `tests/contour-math.test.ts`: saddle uphill/downhill/level directions and zero slope at the centre; unit directions; every analytic gradient against finite differences; critical points and their classification; marching squares; the steepest-ascent guess (angle measured, gradient revealed, cleared on a new surface).
+- `tests/explore-preferences.test.ts`: both preferences start from their query parameters, `predictFirst` gates the Reveal checkbox live, and the plot repaints on `showColorMap`.
 - `tests/browser/plot-keyboard.spec.ts`: keyboard operation of the plot in a real browser.
