@@ -35,26 +35,26 @@ The level curve through \(\mathbf{p}\) is \(f = f(\mathbf{p})\); where \(\nabla 
 
 ## Explore
 
-- **Contours:** \(f\) is sampled on a 100 × 100-cell grid (101 × 101 points) over the square. About nine round levels (steps of 1, 2 or 5 × 10ⁿ) between the 1st and 90th percentiles of the sampled values are traced. The cells are shaded by height in two hues, split at 0 when that range crosses zero and at its middle otherwise.
+- **Contours:** \(f\) is sampled on a 100 × 100-cell grid (101 × 101 points) over the square. About nine round levels (steps of 1, 2 or 5 × 10ⁿ) between the 1st and 90th percentiles of the sampled values are traced. The valley instead uses the uneven levels 0.1, 0.5, 1, 2, 5, 10 and 20, so its floor is not blank. Each level carries its value once, and a key shows the low and high colours. The cells are shaded by height in two hues, split at 0 when that range crosses zero and at its middle otherwise.
 - **Probe:** the level curve through \(\mathbf{p}\) is highlighted with its tangent line; \(\mathbf{u}\) is drawn 0.8 units long (shortened near the border so its tip stays on the plot).
-- **Predict, then reveal:** students turn \(\mathbf{u}\) to where they think the surface rises fastest and press **Check**. The sim reports the angle between \(\mathbf{u}\) and \(\nabla f\); within 10° counts as right, and a flat point (\(\nabla f = \mathbf{0}\)) is reported as such. Only after a check can **Reveal** be turned on; until then the readout shows \(\nabla f = ?\) and \(D_{\mathbf{u}}f = ?\). A new surface asks again and hides the gradient. \(\mathbf{u}\) starts at 0°, which is not uphill at the default probe.
-- **Reveal** draws \(\nabla f\) at a fixed scale per surface (0.9 units for the 75th-percentile \(|\nabla f|\) on the grid), so arrow length compares steepness across the map, plus the projection of \(\nabla f\) on the line of \(\mathbf{u}\), whose signed length is \(D_{\mathbf{u}}f\).
+- **Predict, then reveal:** students turn \(\mathbf{u}\) to where they think the surface rises fastest and press **Check**. The sim reports the angle between \(\mathbf{u}\) and \(\nabla f\); the angle is rounded to whole degrees, within 10° counts as right, and a flat point (both components of \(\nabla f\) below 0.005, so shown as 0) is reported as such. The result is cleared when the probe or \(\mathbf{u}\) moves, but Reveal stays available. Only after a check can **Reveal** be turned on; until then the readout shows \(\nabla f = ?\) and \(D_{\mathbf{u}}f = ?\). A new surface asks again and hides the gradient. \(\mathbf{u}\) starts at 0°, which is not uphill at the default probe.
+- **Reveal** draws \(\nabla f\) at a fixed scale per surface (0.9 units for the 75th-percentile \(|\nabla f|\) on the grid), so arrow length compares steepness across the map, plus the projection of \(\nabla f\) on the line of \(\mathbf{u}\), whose signed length is \(D_{\mathbf{u}}f\). Where either would leave the plot, both are shortened by the same factor and the arrow is marked "not to scale".
 - **Show critical points** marks and lists each critical point in the square as minimum, maximum, saddle or degenerate.
 
 ## Surface
 
-The surface is drawn as a 26 × 26 mesh seen at a fixed 32° pitch and a yaw the student controls. Heights are scaled so the full range of \(f\) on the square spans 2.2 units, so every surface fits; the probe and slice use the same scale. The slice \(g(t) = f(\mathbf{p} + t\mathbf{u})\), \(t \in [-2, 2]\), is drawn on the surface (clipped to the square) and graphed beside it with its tangent at \(t = 0\) (slope \(D_{\mathbf{u}}f\)).
+The surface is drawn as a 26 × 26 mesh seen at a fixed 32° pitch and a yaw the student controls. Heights are scaled so the full range of \(f\) on the square spans 2.2 units, so every surface fits; the probe and slice use the same scale. The slice \(g(t) = f(\mathbf{p} + t\mathbf{u})\), \(t \in [-2, 2]\), is drawn on the surface and graphed beside it, both clipped to the square, with its tangent at \(t = 0\) (slope \(D_{\mathbf{u}}f\)). The graph's vertical range covers the slices in every direction at the probe, plus the steepest tangent, so it changes with the probe and surface but not with \(\mathbf{u}\). A small axis triad turns with the view.
 
 ## Controls, ranges and defaults
 
-| Control | Screen | Range | Default | Step |
+| Control | Screen | Range | Default | Step (with Shift) |
 |---|---|---|---|---|
 | Surface | both | 7 surfaces | `bowl` | — |
-| Probe \(x\), \(y\) | both | \([-2.3, 2.3]\) | \((1, 1)\) | 0.05 |
-| Direction \(\theta\) | both | \([0°, 360°]\) | 0° | 5° |
+| Probe \(x\), \(y\) | both | \([-2.3, 2.3]\) | \((1, 1)\) | 0.05 (0.01) |
+| Direction \(\theta\) | both | \([0°, 360°]\) | 0° | 5° (1°) |
 | Reveal \(\nabla f\) and \(D_{\mathbf{u}}f\) | Explore | on/off, after a check | off | — |
 | Show critical points | Explore | on/off | off | — |
-| View angle (yaw) | Surface | \([-90°, 90°]\) | −35° | 5° |
+| View angle (yaw) | Surface | \([-90°, 90°]\) | −35° | 5° (1°) |
 
 ## Numerical methods
 

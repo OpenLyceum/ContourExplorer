@@ -4,13 +4,16 @@
 
 **[Launch the simulation](https://openlyceum.github.io/ContourExplorer/)**
 
-Explore gradients and directional derivatives on contour maps.
+Explore gradients, directional derivatives and critical points on contour maps and 3D surfaces.
 
 ## Features
 
-- Explore a bowl and a saddle as contour maps.
-- Move a probe, rotate a unit direction arrow, and reveal the gradient and directional derivative.
-- Try the saddle at `(1, 1)` to find a level direction, then at `(0, 0)` to explore a stationary point.
+- **Explore:** a shaded, labelled contour map of seven surfaces: a bowl, a saddle, a monkey saddle, one hill, two hills, waves and a curved valley
+- Move a probe, turn the unit direction arrow **u** straight uphill and check the guess, then reveal the gradient and its projection on **u**
+- Mark the maxima, minima, saddles and degenerate points
+- **Surface:** the same surfaces in 3D, with the slice along **u** graphed beside its tangent, whose slope is the directional derivative
+- Preferences to skip the guess step or turn off the height shading (`?predictFirst=false`, `?showColorMap=false`)
+- English, French and Spanish
 - Keyboard controls and live screen-reader summaries
 - Default and projector color profiles
 
