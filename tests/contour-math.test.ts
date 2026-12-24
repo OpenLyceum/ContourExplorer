@@ -72,6 +72,22 @@ describe("surface library", () => {
       .map(({ kind }) => kind)
       .sort((a, b) => a.localeCompare(b));
     expect(hills).toEqual(["maximum", "maximum", "saddle"]);
+    const at = (surface: (typeof surfaces)[number], kind: string) =>
+      kinds(surface)
+        .filter((point) => point.kind === kind)
+        .map(({ x, y }) => [x, y])
+        .sort(([a = 0, b = 0], [c = 0, d = 0]) => a - c || b - d);
+    expect(at("twoHills", "maximum")).toEqual([
+      [-0.96, 0.59],
+      [0.98, 0.01],
+    ]);
+    expect(at("twoHills", "saddle")).toEqual([[-0.12, 0.34]]);
+    expect(at("waves", "maximum")).toEqual([[1.57, 0]]);
+    expect(at("waves", "minimum")).toEqual([[-1.57, 0]]);
+    expect(at("waves", "saddle")).toEqual([
+      [0, -1.57],
+      [0, 1.57],
+    ]);
     // 2 sin x cos y: maxima and minima at (±π/2, 0), saddles at (0, ±π/2).
     expect(classify("waves", [Math.PI / 2, 0])).toBe("maximum");
     expect(classify("waves", [0, Math.PI / 2])).toBe("saddle");
@@ -86,6 +102,25 @@ describe("surface library", () => {
       expect(Math.hypot(...b)).toBeCloseTo(1, 2);
     }
     expect(contourLevels(0, 9, 9)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("traces a cell crossed on all four edges, and a level equal to grid values", () => {
+    const crossed = contourSegments(
+      [
+        [1, -1],
+        [-1, 1],
+      ],
+      1,
+      0,
+    );
+    expect(crossed).toHaveLength(2);
+    const ends = crossed.flat().map(([x, y]) => `${x + 0},${y + 0}`);
+    expect(new Set(ends)).toEqual(new Set(["0,-1", "1,0", "0,1", "-1,0"]));
+    // f = x sampled at −1, 0, 1: the level 0 runs through grid points and is drawn once.
+    const row = [-1, 0, 1];
+    const through = contourSegments([row, row, row], 1, 0);
+    expect(through).toHaveLength(2);
+    expect(through.flat().every(([x]) => x === 0)).toBe(true);
   });
 });
 
@@ -104,6 +139,34 @@ describe("steepest-ascent guess", () => {
     model.surfaceProperty.value = "saddle";
     expect(model.committedProperty.value).toBe(false);
     expect(model.revealProperty.value).toBe(false);
+    model.dispose();
+  });
+
+  it("drops the verdict when the probe or u moves, but leaves Reveal unlocked", () => {
+    const model = new ContourModel();
+    for (const property of [model.xProperty, model.yProperty, model.angleProperty]) {
+      model.checkGuess();
+      expect(model.guessProperty.value).not.toBeNull();
+      property.value += 0.5;
+      expect(model.guessProperty.value).toBeNull();
+      expect(model.committedProperty.value).toBe(true);
+      expect(model.revealProperty.value).toBe(true);
+    }
+    model.reset();
+    expect(model.committedProperty.value).toBe(false);
+    model.dispose();
+  });
+
+  it("judges what the readouts show: whole degrees, and ∇f = (0, 0) as flat", () => {
+    const model = new ContourModel();
+    model.angleProperty.value = 45 + 10.3;
+    model.checkGuess();
+    expect(model.guessProperty.value).toBe(10);
+    model.surfaceProperty.value = "waves";
+    model.xProperty.value = 1.57;
+    model.yProperty.value = 0;
+    model.checkGuess();
+    expect(model.guessProperty.value).toBeNaN();
     model.dispose();
   });
 });

@@ -1,6 +1,7 @@
 import { DerivedProperty, type NumberProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { Bounds2, Dimension2, type Range, roundSymmetric, toFixedNumber, Vector2 } from "scenerystack/dot";
 import { localeProperty } from "scenerystack/joist";
+import { StringUtils } from "scenerystack/phetcommon";
 import {
   CanvasNode,
   DragListener,
@@ -24,6 +25,7 @@ import {
   SCREEN_VIEW_MARGIN,
   TITLE_TO_PLOT_GAP,
 } from "../ContourExplorerConstants.js";
+import { StringManager } from "../i18n/StringManager.js";
 import {
   CONTOUR_EXPLORER_COMBO_BOX_OPTIONS as COMBO_BOX_OPTIONS,
   FLAT_PANEL_PUSH_BUTTON_OPTIONS,
@@ -55,6 +57,20 @@ export function format(value: number, digits = 2): string {
   return formatter.format(Math.abs(value) < 10 ** -digits / 2 ? 0 : value);
 }
 
+/** A coordinate pair in the locale's own form: a decimal comma needs another separator. */
+export function pair([x, y]: Point): string {
+  return StringUtils.fillIn(StringManager.getInstance().getExploreA11yStrings().controls.pairStringProperty.value, {
+    x: format(x),
+    y: format(y),
+  });
+}
+
+/** Formula markup with the locale's decimal separator, to match the formatted values beside it. */
+export function localizeDecimals(markup: string): string {
+  const separator = format(0.5, 1).charAt(1);
+  return markup.replace(/(\d)\.(\d)/g, `$1${separator}$2`);
+}
+
 function text(value: StringSource, size: number, width: number, bold = false): Text {
   return new Text(value, {
     font: `${bold ? "bold " : ""}${size}px sans-serif`,
@@ -63,11 +79,19 @@ function text(value: StringSource, size: number, width: number, bold = false): T
   });
 }
 
-export function slider(label: TReadOnlyProperty<string>, value: NumberProperty, step: number, suffix = ""): VBox {
+/** `fineStep` is the Shift + arrow step; SceneryStack does not round that one with constrainValue. */
+export function slider(
+  label: TReadOnlyProperty<string>,
+  value: NumberProperty,
+  step: number,
+  fineStep: number,
+  suffix = "",
+): VBox {
   const caption = computed([label, value], () => `${label.value}  ${format(value.value)}${suffix}`);
   const control = new HSlider(value, value.range, {
     accessibleName: label,
     keyboardStep: step,
+    shiftKeyboardStep: fineStep,
     constrainValue: (next) => value.range.constrainValue(toFixedNumber(roundSymmetric(next / step) * step, 8)),
     pdomCreateAriaValueText: (current) => `${format(current ?? value.value)}${suffix}`,
     trackSize: new Dimension2(243, 4),
@@ -145,7 +169,8 @@ type LabViewConfig = {
   details: TReadOnlyProperty<string>;
   plot: PlotCanvas;
   controls: Node[];
-  readouts: StringSource[];
+  /** Lines of text, or a Node for a readout that needs its own layout. */
+  readouts: (StringSource | Node)[];
   reset: () => void;
   /** Parent for open combo-box lists, created by the view and added here on top of everything. */
   listParent?: Node;
@@ -169,13 +194,14 @@ export class LabView extends ScreenView {
       spacing: 8,
       children: [
         ...config.controls,
-        ...config.readouts.map(
-          (value, index) =>
-            new RichText(value, {
-              font: `${index === 0 ? "bold " : ""}15px sans-serif`,
-              maxWidth: 300,
-              fill: Colors.textColorProperty,
-            }),
+        ...config.readouts.map((value, index) =>
+          value instanceof Node
+            ? value
+            : new RichText(value, {
+                font: `${index === 0 ? "bold " : ""}15px sans-serif`,
+                maxWidth: 300,
+                fill: Colors.textColorProperty,
+              }),
         ),
       ],
     });
@@ -196,7 +222,7 @@ export class LabView extends ScreenView {
   }
 }
 
-export type PlotColors = { background: string; ink: string; grid: string; accent: string; alternate: string };
+export type PlotColors = { background: string; ink: string; grid: string; probe: string; alternate: string };
 
 export class PlotCanvas extends CanvasNode {
   private readonly draw: (context: CanvasRenderingContext2D, colors: PlotColors) => void;
@@ -211,7 +237,9 @@ export class PlotCanvas extends CanvasNode {
       Colors.panelBackgroundColorProperty,
       Colors.textColorProperty,
       Colors.panelBorderColorProperty,
-      Colors.accentColorProperty,
+      Colors.probeColorProperty,
+      Colors.highShadeColorProperty,
+      Colors.lowShadeColorProperty,
       Colors.secondaryPlotColorProperty,
       localeProperty,
     ];
@@ -234,7 +262,7 @@ export class PlotCanvas extends CanvasNode {
       background: Colors.panelBackgroundColorProperty.value.toCSS(),
       ink: Colors.textColorProperty.value.toCSS(),
       grid: Colors.panelBorderColorProperty.value.toCSS(),
-      accent: Colors.accentColorProperty.value.toCSS(),
+      probe: Colors.probeColorProperty.value.toCSS(),
       alternate: Colors.secondaryPlotColorProperty.value.toCSS(),
     };
     context.fillStyle = colors.background;
@@ -406,8 +434,10 @@ export function dot(context: CanvasRenderingContext2D, point: Point, color: stri
   context.fill();
 }
 
+export const PLOT_LABEL_FONT = "13px sans-serif";
+
 export function plotLabel(context: CanvasRenderingContext2D, value: string, point: Point, color: string): void {
-  context.font = "13px sans-serif";
+  context.font = PLOT_LABEL_FONT;
   context.fillStyle = color;
   context.fillText(value, ...point);
 }

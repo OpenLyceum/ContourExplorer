@@ -29,6 +29,11 @@
         "saddleShort": "col",
         "degenerateShort": "?",
         "levelStep": "Courbes tous les",
+        "levelList": "Courbes à",
+        "keyHigh": "haut",
+        "keyLow": "bas",
+        "notToScale": "pas à l'échelle",
+        "pair": "({{x}} ; {{y}})",
         "guessPrompt": "Tournez u vers la montée la plus raide, là où f augmente le plus vite. Puis vérifiez.",
         "checkGuess": "Vérifier ma direction",
         "guessRight": "Exact : u est à {{offset}}° de ∇f, la direction de plus forte pente.",
@@ -42,8 +47,9 @@
         "gradientHidden": "Gradient et pente masqués.",
         "criticalShown": "Points critiques affichés. {{summary}}",
         "criticalHidden": "Points critiques masqués.",
-        "probeHeight": "Sonde en ({{x}}, {{y}}), hauteur {{height}}.",
-        "probeWithSlope": "Sonde en ({{x}}, {{y}}), hauteur {{height}}, dérivée directionnelle {{slope}}."
+        "probeHeight": "Sonde en ({{x}} ; {{y}}), hauteur {{height}}.",
+        "probeWithSlope": "Sonde en ({{x}} ; {{y}}), hauteur {{height}}, dérivée directionnelle {{slope}}.",
+        "directionSlope": "Dérivée directionnelle {{slope}}."
       }
     },
     "surface": {

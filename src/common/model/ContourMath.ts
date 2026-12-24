@@ -10,6 +10,8 @@ type Entry = {
   readonly label: string;
   readonly f: (x: number, y: number) => number;
   readonly gradient: (x: number, y: number) => Point;
+  /** Hand-picked contour levels, for a surface whose detail evenly spaced levels would miss. */
+  readonly levels?: readonly number[];
 };
 
 const bump = (x: number, y: number, cx: number, cy: number, peak: number) =>
@@ -46,12 +48,18 @@ const library: Readonly<Record<Surface, Entry>> = {
     label: "0.2((1 − x)<sup>2</sup> + 5(y − x<sup>2</sup>)<sup>2</sup>)",
     f: (x, y) => 0.2 * ((1 - x) ** 2 + 5 * (y - x * x) ** 2),
     gradient: (x, y) => [0.2 * (-2 * (1 - x) - 20 * x * (y - x * x)), 0.2 * 10 * (y - x * x)],
+    levels: [0.1, 0.5, 1, 2, 5, 10, 20],
   },
 };
 
 /** The formula of a surface, as RichText markup for "f(x, y) = …". */
 export function formula(surface: Surface): string {
   return library[surface].label;
+}
+
+/** The surface's own contour levels, or undefined when evenly spaced ones suit it. */
+export function customLevels(surface: Surface): readonly number[] | undefined {
+  return library[surface].levels;
 }
 
 export function height(surface: Surface, [x, y]: Point): number {

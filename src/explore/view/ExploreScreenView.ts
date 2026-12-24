@@ -5,7 +5,7 @@ import { Circle, Color, DragListener, Node, RichText, VBox } from "scenerystack/
 import type { ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import Colors from "../../ContourExplorerColors.js";
-import { PLOT_HEIGHT, PLOT_MARGIN, PLOT_WIDTH } from "../../ContourExplorerConstants.js";
+import { PLOT_HEIGHT, PLOT_WIDTH } from "../../ContourExplorerConstants.js";
 import {
   addPointDrag,
   arrow,
@@ -17,14 +17,17 @@ import {
   format,
   LabView,
   line,
+  localizeDecimals,
+  PLOT_LABEL_FONT,
   Plane,
   PlotCanvas,
+  type PlotColors,
+  pair,
   plotLabel,
   slider,
 } from "../../common/LabView.js";
 import {
   contourSegments,
-  direction,
   directionalDerivative,
   formula,
   gradient,
@@ -36,28 +39,56 @@ import { type ContourModel, EXTENT } from "../../common/model/ContourModel.js";
 import { type SurfaceData, surfaceData } from "../../common/model/SurfaceData.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import type { ContourExplorerPreferencesModel } from "../../preferences/ContourExplorerPreferencesModel.js";
+import { gradientArrow, visibleDirectionTip } from "./mapArrows.js";
 
 const DOMAIN = new Range(-EXTENT, EXTENT);
-const DIRECTION_LENGTH = 0.8;
-
-/** Shorten the displayed arrow along its own direction when the grip would leave the canvas. */
-function visibleDirectionTip(plane: Plane, point: Point, angle: number): Point {
-  const [u, v] = direction(angle);
-  const [x, y] = plane.project(point);
-  const [tx, ty] = plane.project([point[0] + DIRECTION_LENGTH * u, point[1] + DIRECTION_LENGTH * v]);
-  const inset = PLOT_MARGIN / 2;
-  const fraction = (start: number, delta: number, extent: number) => {
-    if (delta === 0) {
-      return 1;
-    }
-    return ((delta < 0 ? inset : extent - inset) - start) / delta;
-  };
-  const scale = Math.min(1, fraction(x, tx - x, PLOT_WIDTH), fraction(y, ty - y, PLOT_HEIGHT));
-  return [x + (tx - x) * scale, y + (ty - y) * scale];
-}
 
 /** A guess within this many degrees of ∇f counts as pointing straight uphill. */
 const GUESS_TOLERANCE = 10;
+
+/** Colour key: a bar in the margin below the map, with its words on either side (px). */
+const KEY = { left: 14, top: 403, width: 90, height: 11, gap: 6, steps: 40 } as const;
+
+/** Map colour from −1 (lowest) through 0 (the middle level) to 1 (highest), blended with the background. */
+function shade(amount: number): string {
+  const hue = amount >= 0 ? Colors.highShadeColorProperty.value : Colors.lowShadeColorProperty.value;
+  return Color.interpolateRGBA(Colors.panelBackgroundColorProperty.value, hue, 0.06 + 0.4 * Math.abs(amount)).toCSS();
+}
+
+/** A contour's value, centred on the line with a background halo so it stays readable. */
+function contourLabel(context: CanvasRenderingContext2D, value: string, [x, y]: Point, colors: PlotColors): void {
+  context.save();
+  context.font = "bold 12px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.lineJoin = "round";
+  context.lineWidth = 4;
+  context.strokeStyle = colors.background;
+  context.strokeText(value, x, y);
+  context.fillStyle = colors.ink;
+  context.fillText(value, x, y);
+  context.restore();
+}
+
+/** Text past the tip of ∇f, clear of the arrow and moved in where it would leave the canvas. */
+function gradientLabel(
+  context: CanvasRenderingContext2D,
+  value: string,
+  start: Point,
+  [x, y]: Point,
+  colors: PlotColors,
+): void {
+  context.font = PLOT_LABEL_FONT;
+  const pointsLeftAndDown = x < start[0] && y > start[1];
+  const position: Point = [
+    Math.min(x + 5, PLOT_WIDTH - context.measureText(value).width - 6),
+    Math.min(Math.max(y + (pointsLeftAndDown ? 19 : -8), 16), PLOT_HEIGHT - 6),
+  ];
+  context.lineWidth = 3;
+  context.strokeStyle = colors.background;
+  context.strokeText(value, ...position);
+  plotLabel(context, value, position, colors.alternate);
+}
 
 export class ExploreScreenView extends LabView {
   public constructor(model: ContourModel, preferences: ContourExplorerPreferencesModel, options?: ScreenViewOptions) {
@@ -67,18 +98,20 @@ export class ExploreScreenView extends LabView {
       model;
     const { predictFirstProperty, showColorMapProperty } = preferences;
     const point = (): Point => [xProperty.value, yProperty.value];
-    const formulaLine = computed([surfaceProperty], () => `f(x, y) = ${formula(surfaceProperty.value)}`);
+    const formulaLine = computed(
+      [surfaceProperty],
+      () => `f(x, y) = ${localizeDecimals(formula(surfaceProperty.value))}`,
+    );
     const coordinates = computed(
       [surfaceProperty, xProperty, yProperty],
-      () =>
-        `(x, y) = (${format(xProperty.value)}, ${format(yProperty.value)})    f = ${format(height(surfaceProperty.value, point()))}`,
+      () => `(x, y) = ${pair(point())}    f = ${format(height(surfaceProperty.value, point()))}`,
     );
     const derivative = computed([surfaceProperty, xProperty, yProperty, angleProperty, revealProperty], () => {
       if (!revealProperty.value) {
         return "∇f = ?     D<sub>u</sub>f = ?";
       }
       const [a, b] = gradient(surfaceProperty.value, point());
-      return `∇f = (${format(a)}, ${format(b)}),  |∇f| = ${format(Math.hypot(a, b))}    D<sub>u</sub>f = ${format(directionalDerivative(surfaceProperty.value, point(), angleProperty.value))}`;
+      return `∇f = ${pair([a, b])},  |∇f| = ${format(Math.hypot(a, b))}    D<sub>u</sub>f = ${format(directionalDerivative(surfaceProperty.value, point(), angleProperty.value))}`;
     });
     const criticalLine = computed([surfaceProperty, criticalProperty], () => {
       if (!criticalProperty.value) {
@@ -87,15 +120,27 @@ export class ExploreScreenView extends LabView {
       const found = surfaceData(surfaceProperty.value).critical;
       return found.length === 0
         ? s.noCriticalStringProperty.value
-        : found
-            .map(({ point: [x, y], kind }) => `${s[`${kind}StringProperty`].value} (${format(x)}, ${format(y)})`)
+        : found // No-break spaces keep each pair on one line of the wrapped list.
+            .map(({ point: at, kind }) => `${s[`${kind}StringProperty`].value} ${pair(at).replace(/ /g, "\u00a0")}`)
             .join(" · ");
     });
     const plain = (markup: string) => markup.replace(/<sup>([^<]*)<\/sup>/g, "^($1)").replace(/<[^>]+>/g, "");
+    // Predict, then reveal: the student aims u uphill and checks before ∇f can be shown.
+    const feedback = computed([model.guessProperty], () => {
+      const offset = model.guessProperty.value;
+      if (offset === null) {
+        return "";
+      }
+      if (Number.isNaN(offset)) {
+        return s.guessFlatStringProperty.value;
+      }
+      const pattern = offset <= GUESS_TOLERANCE ? s.guessRightStringProperty : s.guessWrongStringProperty;
+      return StringUtils.fillIn(pattern.value, { offset: format(offset, 0) });
+    });
     const details = computed(
-      [formulaLine, coordinates, derivative, angleProperty, criticalLine],
+      [formulaLine, coordinates, derivative, angleProperty, criticalLine, feedback, predictFirstProperty],
       () =>
-        `${plain(formulaLine.value)}. ${coordinates.value}. ${s.angleStringProperty.value} ${format(angleProperty.value)}°. ${plain(derivative.value)}. ${criticalLine.value}`,
+        `${plain(formulaLine.value)}. ${coordinates.value}. ${s.angleStringProperty.value} ${format(angleProperty.value)}°. ${plain(derivative.value)}. ${predictFirstProperty.value ? feedback.value : ""} ${criticalLine.value}`,
     );
     const plane = new Plane(DOMAIN, DOMAIN);
     const plot = new PlotCanvas([...properties, showColorMapProperty], (context, colors) => {
@@ -103,20 +148,17 @@ export class ExploreScreenView extends LabView {
       const data = surfaceData(surface);
       if (showColorMapProperty.value) {
         ExploreScreenView.paintColorMap(context, plane, data);
+        ExploreScreenView.paintColorKey(context, colors, s.keyHighStringProperty.value, s.keyLowStringProperty.value);
       }
       plane.axes(context, colors);
-      for (const segments of data.contours) {
-        for (const [a, b] of segments) {
-          line(context, [plane.project(a), plane.project(b)], colors.ink, 1);
-        }
-      }
+      ExploreScreenView.paintContours(context, plane, data, colors);
       const [x, y] = point();
       const start = plane.project([x, y]);
       const [gx, gy] = gradient(surface, [x, y]);
       const magnitude = Math.hypot(gx, gy);
       // The level curve through the probe, and its tangent line there (perpendicular to ∇f).
       for (const [a, b] of contourSegments(data.grid, EXTENT, height(surface, [x, y]))) {
-        line(context, [plane.project(a), plane.project(b)], colors.accent, 3);
+        line(context, [plane.project(a), plane.project(b)], colors.probe, 3);
       }
       if (magnitude > 1e-9) {
         const [tx, ty] = [-gy / magnitude, gx / magnitude];
@@ -124,27 +166,24 @@ export class ExploreScreenView extends LabView {
         line(
           context,
           [plane.project([x - 0.7 * tx, y - 0.7 * ty]), plane.project([x + 0.7 * tx, y + 0.7 * ty])],
-          colors.accent,
+          colors.probe,
           1.5,
         );
         context.setLineDash([]);
       }
-      const [u, v] = direction(angleProperty.value);
       const directionTip = visibleDirectionTip(plane, [x, y], angleProperty.value);
       arrow(context, start, directionTip, colors.ink, 3);
       plotLabel(context, "u", [directionTip[0] + 6, directionTip[1] - 6], colors.ink);
       if (revealProperty.value && magnitude > 0) {
-        const scale = data.gradientScale;
-        const tip = plane.project([x + gx * scale, y + gy * scale]);
+        const { tip, foot, toScale } = gradientArrow(plane, [x, y], [gx, gy], angleProperty.value, data.gradientScale);
         arrow(context, start, tip, colors.alternate, 3);
-        plotLabel(context, "∇f", [tip[0] + 5, tip[1] - 5], colors.alternate);
-        // D_u f = ∇f · u: the shadow of ∇f on the line of u, drawn to the same scale.
-        const slope = gx * u + gy * v;
-        const foot = plane.project([x + slope * scale * u, y + slope * scale * v]);
         context.setLineDash([3, 3]);
         line(context, [tip, foot], colors.alternate, 1.5);
         context.setLineDash([]);
+        // D_u f = ∇f · u: the shadow of ∇f on the line of u, drawn to the same scale.
         line(context, [start, foot], colors.alternate, 6);
+        const label = toScale ? "∇f" : `∇f (${s.notToScaleStringProperty.value})`;
+        gradientLabel(context, label, start, tip, colors);
       }
       if (criticalProperty.value) {
         for (const { point: critical, kind } of data.critical) {
@@ -153,9 +192,12 @@ export class ExploreScreenView extends LabView {
           plotLabel(context, s[`${kind}ShortStringProperty`].value, [at[0] + 8, at[1] + 4], colors.ink);
         }
       }
-      dot(context, start, colors.accent);
-      const step = (data.levels[1] ?? 1) - (data.levels[0] ?? 0);
-      plotLabel(context, `${s.levelStepStringProperty.value} ${format(step)}`, [14, 22], colors.ink);
+      dot(context, start, colors.probe);
+      const levelText =
+        data.levelStep === null
+          ? `${s.levelListStringProperty.value} ${data.levels.map((level) => format(level)).join(" · ")}`
+          : `${s.levelStepStringProperty.value} ${format(data.levelStep)}`;
+      plotLabel(context, levelText, [14, 16], colors.ink);
     });
     addPointDrag(plot, plane, xProperty, yProperty, s.dragTargetStringProperty);
     // Pointer-only: A grip on the tip of u turns the direction; the angle slider owns the keyboard path.
@@ -181,18 +223,6 @@ export class ExploreScreenView extends LabView {
       const [px, py] = visibleDirectionTip(plane, [x, y], angle);
       grip.setTranslation(px, py);
     });
-    // Predict, then reveal: the student aims u uphill and checks before ∇f can be shown.
-    const feedback = computed([model.guessProperty], () => {
-      const offset = model.guessProperty.value;
-      if (offset === null) {
-        return "";
-      }
-      if (Number.isNaN(offset)) {
-        return s.guessFlatStringProperty.value;
-      }
-      const pattern = offset <= GUESS_TOLERANCE ? s.guessRightStringProperty : s.guessWrongStringProperty;
-      return StringUtils.fillIn(pattern.value, { offset: format(offset, 0) });
-    });
     const panelText = (value: TReadOnlyProperty<string>, bold = false) =>
       new RichText(value, {
         font: `${bold ? "bold " : ""}14px sans-serif`,
@@ -210,13 +240,21 @@ export class ExploreScreenView extends LabView {
         }
       },
     );
-    const checkButton = button(s.checkGuessStringProperty, () => model.checkGuess());
+    const guessUtterance = new Utterance();
+    const checkButton = button(s.checkGuessStringProperty, () => {
+      model.checkGuess();
+      // Every press gives the verdict and the values, replacing the announcement of the reveal itself.
+      guessUtterance.alert = `${feedback.value} ${plain(derivative.value)}.`;
+      checkButton.addAccessibleContextResponse(guessUtterance);
+    });
     checkButton.accessibleHelpText = s.gateRevealStringProperty;
+    const prompt = panelText(s.guessPromptStringProperty, true);
+    prompt.accessibleParagraph = s.guessPromptStringProperty;
     const guessBox = new VBox({
       spacing: 8,
       align: "left",
       visibleProperty: predictFirstProperty,
-      children: [panelText(s.guessPromptStringProperty, true), checkButton, panelText(feedback)],
+      children: [prompt, checkButton, panelText(feedback)],
     });
     const listParent = new Node();
     super(
@@ -231,20 +269,20 @@ export class ExploreScreenView extends LabView {
             surfaceProperty,
             surfaces.map((surface) => ({
               value: surface,
-              label: `f = ${formula(surface)}`,
-              name: `f = ${plain(formula(surface))}`,
+              label: computed([], () => `f = ${localizeDecimals(formula(surface))}`),
+              name: computed([], () => `f = ${localizeDecimals(plain(formula(surface)))}`),
             })),
             listParent,
             s.surfaceStringProperty,
           ),
-          slider(s.xStringProperty, xProperty, 0.05),
-          slider(s.yStringProperty, yProperty, 0.05),
-          slider(s.angleStringProperty, angleProperty, 5, "°"),
+          slider(s.xStringProperty, xProperty, 0.05, 0.01),
+          slider(s.yStringProperty, yProperty, 0.05, 0.01),
+          slider(s.angleStringProperty, angleProperty, 5, 1, "°"),
           guessBox,
           revealCheckbox,
           checkbox(s.criticalStringProperty, criticalProperty),
         ],
-        readouts: [formulaLine, coordinates, derivative, criticalLine],
+        readouts: [formulaLine, coordinates, derivative, panelText(criticalLine)],
         reset: () => model.reset(),
       },
       options,
@@ -254,10 +292,11 @@ export class ExploreScreenView extends LabView {
     const revealUtterance = new Utterance();
     const criticalUtterance = new Utterance();
     const probeUtterance = new Utterance();
+    const angleUtterance = new Utterance();
 
     const onSurfaceChange = (surface: typeof surfaceProperty.value) => {
       surfaceUtterance.alert = StringUtils.fillIn(responses.surfaceChangedStringProperty.value, {
-        formula: plain(formula(surface)),
+        formula: localizeDecimals(plain(formula(surface))),
       });
       this.addAccessibleContextResponse(surfaceUtterance);
     };
@@ -283,14 +322,14 @@ export class ExploreScreenView extends LabView {
     };
     criticalProperty.lazyLink(onCriticalChange);
 
-    const probeMultilink = Multilink.lazyMultilink([xProperty, yProperty, angleProperty], (x, y, angle) => {
+    const probeMultilink = Multilink.lazyMultilink([xProperty, yProperty], (x, y) => {
       const fValue = format(height(surfaceProperty.value, [x, y]));
       probeUtterance.alert = revealProperty.value
         ? StringUtils.fillIn(responses.probeWithSlopeStringProperty.value, {
             x: format(x),
             y: format(y),
             height: fValue,
-            slope: format(directionalDerivative(surfaceProperty.value, [x, y], angle)),
+            slope: format(directionalDerivative(surfaceProperty.value, [x, y], angleProperty.value)),
           })
         : StringUtils.fillIn(responses.probeHeightStringProperty.value, {
             x: format(x),
@@ -300,16 +339,45 @@ export class ExploreScreenView extends LabView {
       this.addAccessibleContextResponse(probeUtterance);
     });
 
+    // The slider speaks the angle itself, so turning u adds only the slope, and only once revealed.
+    const onAngleChange = (angle: number) => {
+      if (revealProperty.value) {
+        angleUtterance.alert = StringUtils.fillIn(responses.directionSlopeStringProperty.value, {
+          slope: format(directionalDerivative(surfaceProperty.value, point(), angle)),
+        });
+        this.addAccessibleContextResponse(angleUtterance);
+      }
+    };
+    angleProperty.lazyLink(onAngleChange);
+
     this.addDisposable({
       dispose: () => {
         surfaceProperty.unlink(onSurfaceChange);
         revealProperty.unlink(onRevealChange);
         criticalProperty.unlink(onCriticalChange);
         probeMultilink.dispose();
+        angleProperty.unlink(onAngleChange);
         revealGateMultilink.dispose();
         guessBox.dispose();
       },
     });
+  }
+
+  /** The level curves, each carrying its value once. */
+  private static paintContours(
+    context: CanvasRenderingContext2D,
+    plane: Plane,
+    data: SurfaceData,
+    colors: PlotColors,
+  ): void {
+    for (const segments of data.contours) {
+      for (const [a, b] of segments) {
+        line(context, [plane.project(a), plane.project(b)], colors.ink, 1);
+      }
+    }
+    for (const { level, point: at } of data.labels) {
+      contourLabel(context, format(level), plane.project(at), colors);
+    }
   }
 
   /**
@@ -320,24 +388,32 @@ export class ExploreScreenView extends LabView {
   private static paintColorMap(context: CanvasRenderingContext2D, plane: Plane, data: SurfaceData): void {
     const { grid, low, high } = data;
     const middle = low < 0 && high > 0 ? 0 : (low + high) / 2;
-    const background = Colors.panelBackgroundColorProperty.value;
-    const above = Colors.accentColorProperty.value;
-    const below = Colors.secondaryPlotColorProperty.value;
-    const mix = (hue: typeof above, amount: number) => Color.interpolateRGBA(background, hue, amount).toCSS();
     const n = grid.length - 1;
     const step = (2 * EXTENT) / n;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const value = ((grid[j]?.[i] ?? 0) + (grid[j + 1]?.[i + 1] ?? 0)) / 2;
-        const weight =
+        const amount =
           value >= middle
             ? Math.min(1, (value - middle) / Math.max(1e-9, high - middle))
-            : Math.min(1, (middle - value) / Math.max(1e-9, middle - low));
+            : -Math.min(1, (middle - value) / Math.max(1e-9, middle - low));
         const [left, top] = plane.project([-EXTENT + i * step, -EXTENT + (j + 1) * step]);
         const [right, bottom] = plane.project([-EXTENT + (i + 1) * step, -EXTENT + j * step]);
-        context.fillStyle = mix(value >= middle ? above : below, 0.06 + 0.4 * weight);
+        context.fillStyle = shade(amount);
         context.fillRect(left, top, right - left + 0.7, bottom - top + 0.7);
       }
     }
+  }
+
+  /** The colours of the map from low to high, so uphill can be read without its contour values. */
+  private static paintColorKey(context: CanvasRenderingContext2D, colors: PlotColors, high: string, low: string): void {
+    const { left, top, width, height: thickness, gap, steps } = KEY;
+    plotLabel(context, low, [left, top + thickness - 1], colors.ink);
+    const barLeft = left + context.measureText(low).width + gap;
+    for (let i = 0; i < steps; i++) {
+      context.fillStyle = shade((2 * i) / (steps - 1) - 1);
+      context.fillRect(barLeft + (width * i) / steps, top, width / steps + 0.7, thickness);
+    }
+    plotLabel(context, high, [barLeft + width + gap, top + thickness - 1], colors.ink);
   }
 }

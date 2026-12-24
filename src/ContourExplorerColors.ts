@@ -78,6 +78,24 @@ const ContourExplorerColors = {
     projector: "#985021",
   }),
 
+  /** The probe, its level curve and the tangent to it: distinct from the contours and u in both profiles. */
+  probeColorProperty: new ProfileColorProperty(ContourExplorerNamespace, "probe", {
+    default: "#4fc3f7",
+    projector: "#1565e0",
+  }),
+
+  /** Hue blended into the background where a surface is high. */
+  highShadeColorProperty: new ProfileColorProperty(ContourExplorerNamespace, "highShade", {
+    default: "#4fc3f7",
+    projector: "#5b9bd5",
+  }),
+
+  /** Hue blended into the background where a surface is low. */
+  lowShadeColorProperty: new ProfileColorProperty(ContourExplorerNamespace, "lowShade", {
+    default: "#ffbc75",
+    projector: "#e0a070",
+  }),
+
   // ── Light control surfaces ───────────────────────────────────────────────────
   // White chrome (combo boxes, flat push buttons, editable input fields) stays light
   // in both profiles; its text stays dark. Same values in default and projector mode,

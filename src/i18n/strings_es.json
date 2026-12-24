@@ -29,6 +29,11 @@
         "saddleShort": "silla",
         "degenerateShort": "?",
         "levelStep": "Curvas cada",
+        "levelList": "Curvas en",
+        "keyHigh": "alto",
+        "keyLow": "bajo",
+        "notToScale": "no a escala",
+        "pair": "({{x}}; {{y}})",
         "guessPrompt": "Gira u hacia la subida más empinada, donde f crece más rápido. Luego comprueba.",
         "checkGuess": "Comprobar mi dirección",
         "guessRight": "Correcto: u está a {{offset}}° de ∇f, la dirección de máximo ascenso.",
@@ -42,8 +47,9 @@
         "gradientHidden": "Gradiente y pendiente ocultados.",
         "criticalShown": "Puntos críticos mostrados. {{summary}}",
         "criticalHidden": "Puntos críticos ocultados.",
-        "probeHeight": "Sonda en ({{x}}, {{y}}), altura {{height}}.",
-        "probeWithSlope": "Sonda en ({{x}}, {{y}}), altura {{height}}, derivada direccional {{slope}}."
+        "probeHeight": "Sonda en ({{x}}; {{y}}), altura {{height}}.",
+        "probeWithSlope": "Sonda en ({{x}}; {{y}}), altura {{height}}, derivada direccional {{slope}}.",
+        "directionSlope": "Derivada direccional {{slope}}."
       }
     },
     "surface": {

@@ -1,6 +1,7 @@
-import { BooleanProperty, DerivedProperty, NumberProperty, Property, StringUnionProperty } from "scenerystack/axon";
-import { Range } from "scenerystack/dot";
+import { BooleanProperty, NumberProperty, Property, StringUnionProperty } from "scenerystack/axon";
+import { Range, roundSymmetric } from "scenerystack/dot";
 import type { TModel } from "scenerystack/joist";
+import { FLAT_COMPONENT } from "../../ContourExplorerConstants.js";
 import { direction, gradient, type Surface, surfaces } from "./ContourMath.js";
 
 export { EXTENT } from "../../ContourExplorerConstants.js";
@@ -19,12 +20,13 @@ export class ContourModel implements TModel {
   public readonly criticalProperty = new BooleanProperty(false);
   public readonly yawProperty = new NumberProperty(-35, { range: new Range(-90, 90) });
   /**
-   * Explore: the angle in degrees between u and ∇f when the student checked their guess at the
-   * steepest way up (NaN where ∇f = 0), or null before they commit. ∇f can be revealed only once
-   * they have; a new surface asks again.
+   * Explore: the angle in whole degrees between u and ∇f when the student checked their guess at the
+   * steepest way up (NaN where ∇f reads as 0), or null when there is no result for the current
+   * surface, probe and u: moving any of them clears it.
    */
   public readonly guessProperty = new Property<number | null>(null);
-  public readonly committedProperty = new DerivedProperty([this.guessProperty], (guess) => guess !== null);
+  /** Whether a guess has been checked on this surface, which unlocks Reveal. A new surface asks again. */
+  public readonly committedProperty = new BooleanProperty(false);
   public readonly properties = [
     this.surfaceProperty,
     this.xProperty,
@@ -34,11 +36,19 @@ export class ContourModel implements TModel {
     this.criticalProperty,
     this.yawProperty,
     this.guessProperty,
+    this.committedProperty,
   ] as const;
 
   public constructor() {
-    this.surfaceProperty.lazyLink(() => {
+    const clearGuess = () => {
       this.guessProperty.value = null;
+    };
+    for (const property of [this.xProperty, this.yProperty, this.angleProperty]) {
+      property.lazyLink(clearGuess);
+    }
+    this.surfaceProperty.lazyLink(() => {
+      clearGuess();
+      this.committedProperty.value = false;
       this.revealProperty.value = false;
     });
   }
@@ -46,11 +56,14 @@ export class ContourModel implements TModel {
   /** Judges u as a guess at the direction of steepest ascent, and reveals ∇f. */
   public checkGuess(): void {
     const [gx, gy] = gradient(this.surfaceProperty.value, [this.xProperty.value, this.yProperty.value]);
-    const magnitude = Math.hypot(gx, gy);
+    const flat = Math.abs(gx) < FLAT_COMPONENT && Math.abs(gy) < FLAT_COMPONENT;
     const [u, v] = direction(this.angleProperty.value);
     // atan2 of |u × ∇f| and u · ∇f stays accurate near 0° and 180°, where acos does not.
-    this.guessProperty.value =
-      magnitude < 1e-9 ? Number.NaN : (Math.atan2(Math.abs(u * gy - v * gx), u * gx + v * gy) * 180) / Math.PI;
+    // Rounded, so the verdict is judged on the same whole degrees the student reads.
+    this.guessProperty.value = flat
+      ? Number.NaN
+      : roundSymmetric((Math.atan2(Math.abs(u * gy - v * gx), u * gx + v * gy) * 180) / Math.PI);
+    this.committedProperty.value = true;
     this.revealProperty.value = true;
   }
 
@@ -61,7 +74,6 @@ export class ContourModel implements TModel {
   }
 
   public dispose(): void {
-    this.committedProperty.dispose();
     for (const property of this.properties) {
       property.dispose();
     }

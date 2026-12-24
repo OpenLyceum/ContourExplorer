@@ -63,6 +63,15 @@ export const SURFACE_SLICE = { left: 395, right: 575, top: 70, bottom: 330 } as 
 /** Half-length of the slice through the probe, in model units along u. */
 export const SLICE_HALF = 2;
 
+/** Half-length of the tangent drawn at the probe, in model units along u. */
+export const TANGENT_REACH = 0.7;
+
+/** Surface-screen axis triad: origin and axis length (px). */
+export const AXIS_TRIAD = { originX: 44, originY: 380, length: 30 } as const;
+
+/** Length of the unit direction arrow u on both screens (model units). */
+export const DIRECTION_LENGTH = 0.8;
+
 /** Drawn surface relief from lowest to highest level (model units). */
 export const SURFACE_RELIEF = 2.2;
 
@@ -76,6 +85,9 @@ export const EXTENT = 2.35;
 
 /** Marching-squares / height sampling grid resolution. */
 export const GRID = 100;
+
+/** A gradient component below this many units reads as 0 in the two-decimal readouts. */
+export const FLAT_COMPONENT = 0.005;
 
 /** Number of contour levels across the bulk of surface values. */
 export const CONTOUR_LEVEL_COUNT = 9;
@@ -94,9 +106,13 @@ ContourExplorerNamespace.register("ContourExplorerConstants", {
   SURFACE_VIEW,
   SURFACE_SLICE,
   SLICE_HALF,
+  TANGENT_REACH,
+  AXIS_TRIAD,
+  DIRECTION_LENGTH,
   SURFACE_RELIEF,
   YAW_PER_PIXEL,
   EXTENT,
   GRID,
+  FLAT_COMPONENT,
   CONTOUR_LEVEL_COUNT,
 });

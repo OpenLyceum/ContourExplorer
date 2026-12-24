@@ -1,15 +1,19 @@
 import { Multilink } from "scenerystack/axon";
+import { roundSymmetric } from "scenerystack/dot";
 import { StringUtils } from "scenerystack/phetcommon";
 import { DragListener, Node, Rectangle } from "scenerystack/scenery";
 import type { ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import Colors from "../../ContourExplorerColors.js";
 import {
+  AXIS_TRIAD,
+  DIRECTION_LENGTH,
   SURFACE_MESH as MESH,
   SURFACE_PITCH as PITCH,
   SURFACE_RELIEF as RELIEF,
   SURFACE_SLICE as SLICE,
   SLICE_HALF,
+  TANGENT_REACH,
   SURFACE_VIEW as VIEW,
   YAW_PER_PIXEL,
 } from "../../ContourExplorerConstants.js";
@@ -21,11 +25,14 @@ import {
   format,
   LabView,
   line,
+  localizeDecimals,
   PlotCanvas,
+  pair,
   plotLabel,
   slider,
 } from "../../common/LabView.js";
 import {
+  contourLevels,
   direction,
   directionalDerivative,
   formula,
@@ -34,6 +41,7 @@ import {
   surfaces,
 } from "../../common/model/ContourMath.js";
 import { type ContourModel, EXTENT } from "../../common/model/ContourModel.js";
+import { insideSquare, sliceRange } from "../../common/model/SliceMath.js";
 import { surfaceData } from "../../common/model/SurfaceData.js";
 import { orthographic } from "../../common/Projection.js";
 import { StringManager } from "../../i18n/StringManager.js";
@@ -49,11 +57,13 @@ export class SurfaceScreenView extends LabView {
     const screenProperties = [surfaceProperty, xProperty, yProperty, angleProperty, yawProperty] as const;
     const point = (): Point => [xProperty.value, yProperty.value];
     const plain = (markup: string) => markup.replace(/<sup>([^<]*)<\/sup>/g, "^($1)").replace(/<[^>]+>/g, "");
-    const formulaLine = computed([surfaceProperty], () => `f(x, y) = ${formula(surfaceProperty.value)}`);
+    const formulaLine = computed(
+      [surfaceProperty],
+      () => `f(x, y) = ${localizeDecimals(formula(surfaceProperty.value))}`,
+    );
     const coordinates = computed(
       [surfaceProperty, xProperty, yProperty],
-      () =>
-        `(x, y) = (${format(xProperty.value)}, ${format(yProperty.value)})    f = ${format(height(surfaceProperty.value, point()))}`,
+      () => `(x, y) = ${pair(point())}    f = ${format(height(surfaceProperty.value, point()))}`,
     );
     const slope = computed(
       [surfaceProperty, xProperty, yProperty, angleProperty],
@@ -96,8 +106,8 @@ export class SurfaceScreenView extends LabView {
       }
       // Painter's algorithm: far quads first.
       quads.sort((a, b) => a.depth - b.depth);
-      const above = Colors.accentColorProperty.value;
-      const below = Colors.secondaryPlotColorProperty.value;
+      const above = Colors.highShadeColorProperty.value;
+      const below = Colors.lowShadeColorProperty.value;
       for (const quad of quads) {
         const weight = Math.min(1, Math.abs(quad.value - middle) / Math.max(1e-9, (data.ceiling - data.floor) / 2));
         const fill = (quad.value >= middle ? above : below).withAlpha(0.25 + 0.55 * weight).toCSS();
@@ -107,18 +117,23 @@ export class SurfaceScreenView extends LabView {
       const [x, y] = point();
       const [u, v] = direction(angleProperty.value);
       const along = (tValue: number): Point => [x + tValue * u, y + tValue * v];
-      const inside = ([px, py]: Point) => Math.abs(px) <= EXTENT && Math.abs(py) <= EXTENT;
       const samples = Array.from({ length: 121 }, (_, i) => -SLICE_HALF + (2 * SLICE_HALF * i) / 120);
-      const slice = samples.map(along).filter(inside);
+      const g = samples
+        .filter((tValue) => insideSquare(along(tValue)))
+        .map((tValue) => [tValue, height(surface, along(tValue))] as const);
       line(
         context,
-        slice.map((p) => at(p, height(surface, p)).point),
+        g.map(([tValue, value]) => at(along(tValue), value).point),
         colors.ink,
         3,
       );
       const f0 = height(surface, [x, y]);
       const d = directionalDerivative(surface, [x, y], angleProperty.value);
-      const reach = 0.7;
+      const reach = TANGENT_REACH;
+      // u itself, level at the height of the probe; the tangent leaves it by the slope Dᵤf.
+      const directionTip = at(along(DIRECTION_LENGTH), f0).point;
+      arrow(context, at([x, y], f0).point, directionTip, colors.ink, 2);
+      plotLabel(context, "u", [directionTip[0] + 5, directionTip[1] + 12], colors.ink);
       arrow(
         context,
         at(along(-reach), f0 - reach * d).point,
@@ -126,18 +141,49 @@ export class SurfaceScreenView extends LabView {
         colors.alternate,
         2.5,
       );
-      dot(context, at([x, y], f0).point, colors.accent, 6);
+      dot(context, at([x, y], f0).point, colors.probe, 6);
+      // The x, y and z directions of the view, turning with it.
+      const triad = orthographic(yawProperty.value, PITCH, AXIS_TRIAD.length, [AXIS_TRIAD.originX, AXIS_TRIAD.originY]);
+      const labels = orthographic(yawProperty.value, PITCH, AXIS_TRIAD.length + 12, [
+        AXIS_TRIAD.originX,
+        AXIS_TRIAD.originY,
+      ]);
+      for (const [name, axis] of [
+        ["x", [1, 0, 0]],
+        ["y", [0, 1, 0]],
+        ["z", [0, 0, 1]],
+      ] as const) {
+        const [endX, endY] = triad(axis).point;
+        arrow(context, [AXIS_TRIAD.originX, AXIS_TRIAD.originY], [endX, endY], colors.ink, 1.5);
+        const [labelX, labelY] = labels(axis).point;
+        context.textAlign = "center";
+        plotLabel(context, name, [labelX, labelY + 4], colors.ink);
+        context.textAlign = "start";
+      }
       plotLabel(context, `${t.viewStringProperty.value}`, [14, 22], colors.ink);
 
       // The slice as a graph of g(t) = f(p + t u): its slope at t = 0 is Dᵤf.
-      const g = samples.map((tValue) => [tValue, height(surface, along(tValue))] as const);
-      const values = g.map(([, value]) => value);
       const tangentEnds = [f0 - reach * d, f0 + reach * d] as const;
-      const low = Math.min(...values, ...tangentEnds, f0 - 0.5);
-      const high = Math.max(...values, ...tangentEnds, f0 + 0.5);
+      // Fixed while u turns, so slopes can be compared by eye.
+      const { min: low, max: high } = sliceRange(surface, [x, y]);
       const sx = (tValue: number) =>
         SLICE.left + ((SLICE.right - SLICE.left) * (tValue + SLICE_HALF)) / (2 * SLICE_HALF);
       const sy = (value: number) => SLICE.bottom - ((SLICE.bottom - SLICE.top) * (value - low)) / (high - low);
+      for (const value of contourLevels(low, high, 5)) {
+        const tickY = sy(value);
+        line(
+          context,
+          [
+            [SLICE.left, tickY],
+            [SLICE.right, tickY],
+          ],
+          colors.grid,
+          1,
+        );
+        context.textAlign = "right";
+        plotLabel(context, format(value), [SLICE.left - 5, tickY + 4], colors.ink);
+        context.textAlign = "start";
+      }
       line(
         context,
         [
@@ -172,7 +218,7 @@ export class SurfaceScreenView extends LabView {
         colors.alternate,
         2.5,
       );
-      dot(context, [sx(0), sy(f0)], colors.accent, 5);
+      dot(context, [sx(0), sy(f0)], colors.probe, 5);
       plotLabel(context, t.sliceStringProperty.value, [SLICE.left, SLICE.top - 22], colors.ink);
       plotLabel(context, "f(p + t u)", [SLICE.left + 6, SLICE.top - 4], colors.ink);
       plotLabel(context, format(-SLICE_HALF), [SLICE.left - 6, SLICE.bottom + 16], colors.ink);
@@ -182,15 +228,17 @@ export class SurfaceScreenView extends LabView {
     });
     // Pointer-only: Dragging sideways on the 3D view turns it; the view-angle slider owns the keyboard path.
     const turn = new Rectangle(0, 0, SLICE.left - 15, 420, { fill: "transparent", cursor: "ew-resize" });
-    let lastX = 0;
+    let startX = 0;
+    let startYaw = 0;
     const turnListener = new DragListener({
       start: (event) => {
-        lastX = event.pointer.point.x;
+        startX = plot.globalToLocalPoint(event.pointer.point).x;
+        startYaw = yawProperty.value;
       },
       drag: (event) => {
-        const next = yawProperty.value + (event.pointer.point.x - lastX) * YAW_PER_PIXEL;
-        lastX = event.pointer.point.x;
-        yawProperty.value = yawProperty.range.constrainValue(next);
+        // The near side of the surface follows the pointer: a larger yaw moves it left.
+        const dragged = plot.globalToLocalPoint(event.pointer.point).x - startX;
+        yawProperty.value = yawProperty.range.constrainValue(roundSymmetric(startYaw - dragged * YAW_PER_PIXEL));
       },
     });
     turn.addInputListener(turnListener);
@@ -209,16 +257,16 @@ export class SurfaceScreenView extends LabView {
             surfaceProperty,
             surfaces.map((surface) => ({
               value: surface,
-              label: `f = ${formula(surface)}`,
-              name: `f = ${plain(formula(surface))}`,
+              label: computed([], () => `f = ${localizeDecimals(formula(surface))}`),
+              name: computed([], () => `f = ${localizeDecimals(plain(formula(surface)))}`),
             })),
             listParent,
             s.surfaceStringProperty,
           ),
-          slider(s.xStringProperty, xProperty, 0.05),
-          slider(s.yStringProperty, yProperty, 0.05),
-          slider(s.angleStringProperty, angleProperty, 5, "°"),
-          slider(t.yawStringProperty, yawProperty, 5, "°"),
+          slider(s.xStringProperty, xProperty, 0.05, 0.01),
+          slider(s.yStringProperty, yProperty, 0.05, 0.01),
+          slider(s.angleStringProperty, angleProperty, 5, 1, "°"),
+          slider(t.yawStringProperty, yawProperty, 5, 1, "°"),
         ],
         readouts: [formulaLine, coordinates, slope],
         reset: () => model.reset(),
@@ -231,7 +279,7 @@ export class SurfaceScreenView extends LabView {
 
     const onSurfaceChange = (surface: typeof surfaceProperty.value) => {
       surfaceUtterance.alert = StringUtils.fillIn(responses.surfaceChangedStringProperty.value, {
-        formula: plain(formula(surface)),
+        formula: localizeDecimals(plain(formula(surface))),
       });
       this.addAccessibleContextResponse(surfaceUtterance);
     };

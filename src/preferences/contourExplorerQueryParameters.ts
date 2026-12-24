@@ -35,8 +35,8 @@ const contourExplorerQueryParameters = QueryStringMachine.getAll({
    * Whether the Explore screen shades its contour map by height (one hue above
    * the middle level, another below). On by default. Turn it off to leave the
    * contour lines alone, as on a printed topographic map, so students must
-   * read uphill from the level spacing and the step label instead of the
-   * colour. Also editable in Preferences → Simulation.
+   * read uphill from the values on the contours instead of the colour (the
+   * line spacing gives only the steepness). Also editable in Preferences → Simulation.
    */
   showColorMap: {
     type: "boolean",
